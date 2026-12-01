@@ -340,9 +340,26 @@ async function handlerV1(req, res) {
 
 import { requireStaff } from './_auth.js';
 export default async function handler(req, res) {
-  // перегляд очима в браузері: ?key=CRON_SECRET замість входу в дашборд
-  const qk = req.query && req.query.key;
-  const byKey = qk && process.env.CRON_SECRET && qk === process.env.CRON_SECRET;
+  // перегляд очима в браузері: ?key=CRON_SECRET замість входу в дашборд.
+  // Терпимо до огріхів: пробіли по краях, '+' що став пробілом, '?key=' замість '&key='.
+  const SEC = String(process.env.CRON_SECRET || '');
+  const cands = [];
+  if (req.query && req.query.key != null) cands.push(String(req.query.key));
+  try {
+    const m = /[?&]key=([^&#]*)/.exec(String(req.url || ''));
+    if (m) { cands.push(m[1]); try { cands.push(decodeURIComponent(m[1])); } catch (e) {} }
+  } catch (e) {}
+  let byKey = false, keyGiven = false;
+  for (const c0 of cands) {
+    const c = String(c0).trim();
+    if (!c) continue;
+    keyGiven = true;
+    if (SEC && (c === SEC || c.replace(/ /g, '+') === SEC)) { byKey = true; break; }
+  }
+  if (!byKey && keyGiven) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).send(JSON.stringify({ ok: false, error: 'Невірний key: не збігається з CRON_SECRET на Vercel' }));
+  }
   if (!byKey && !(await requireStaff(req, res))) return;
   try {
     const q = req.query || {};
