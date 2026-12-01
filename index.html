@@ -4549,11 +4549,13 @@ function renderBrandingMonth(el){
       +''
       +'</div>';}).join('');
   el.innerHTML='<h1>🏷 <span class="accent">Брендування</span></h1>'+brandPeriodTabs()+brandUploadBox()
+    +'<div id="brand-status-box">'+brandStatusHtml()+'</div>'
     +'<div class="wk-nav"><button class="wk-arrow" onclick="brandMonthStep(-1)">‹</button><div class="wk-lab"><b>'+_monLabel(ym)+'</b><span>'+wks.length+' тижнів · '+list.length+' водіїв</span></div><button class="wk-arrow" onclick="brandMonthStep(1)">›</button></div>'
     +'<div class="br-filter">'+[['all','Всі'],['taxi','Таксі'],['rent','Оренда'],['lease','Лізинг']].map(function(pp){return '<button class="br-ftab'+((window._brFilter||'all')===pp[0]?' on':'')+'" onclick="setBrandFilter(&quot;'+pp[0]+'&quot;)">'+pp[1]+'</button>';}).join('')+'</div>'
     +'<div class="br-grand">Брендування Bolt: <b>'+f(grandW)+' ₴</b></div>'
     +'<div class="brm-hint">«Сума тижнів» = як Bolt реально платить (пороги щотижня). «За місяць» = один % від місячних поїздок (для порівняння). Коригування робляться в режимі «Тиждень».</div>'
-    +(cards||'<div class="st-empty">Цього місяця ніхто не заробив брендування.</div>');}
+    +(cards||'<div class="st-empty">Цього місяця ніхто не заробив брендування.</div>');
+  brandStatusLoad();}
 function _brandEff(token,d){var f=brandFixGet(weekMon,token);
   if(f.excluded)return {boltAuto:0,uklonAuto:0,boltEff:0,uklonEff:0,boltPaid:false,uklonPaid:false,boltPct:boltBrandPct(d.bComp),total:0,excluded:true};
   var _rbolt=(typeof _boltRealFor==='function')?_boltRealFor(d):null;var boltAuto=(_rbolt!=null)?_rbolt:0;var uklonAuto=uklonBrandAmt(d.uOrd);
@@ -4564,6 +4566,49 @@ function _brandEff(token,d){var f=brandFixGet(weekMon,token);
     total:(boltPaid?boltEff:0)};}
 function _brandTotHtml(token,d){var e=_brandEff(token,d);var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var share=e.total*pct/100;return 'Bolt '+_bf(e.total)+' ₴ · водію '+pct+'% = <b>'+_bf(share)+' ₴</b>';}
 function _bf(n){return (Math.round((n||0)*100)/100).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});}
+// ===== Статус брендування Bolt: дійсність і перевірки (живі дані з API v2) =====
+function _brandDaysLeft(d){if(!d)return null;var t=new Date(d+'T23:59:59');if(isNaN(t))return null;return Math.ceil((t-new Date())/86400000);}
+function brandStatusHtml(){
+  var s=window._brandStatusData;
+  if(s===undefined)return '<div style="font-size:13px;color:var(--muted);padding:4px 2px">⏳ Тягну статуси брендування Bolt…</div>';
+  if(!s||!s.ok)return '<div style="font-size:13px;color:#a05c00;padding:4px 2px">⚠ Статуси брендування Bolt не завантажились'+(s&&s.error?(': '+s.error):'')+'</div>';
+  var act=[],expired=0,none=0;
+  (s.vehicles||[]).forEach(function(v){
+    if(!v.branding){none++;return;}
+    if(v.branding==='inactive'){expired++;return;}
+    act.push(v);
+  });
+  act.sort(function(a,b){var ar=(a.branding==='action_required')?0:1,br=(b.branding==='action_required')?0:1;if(ar!==br)return ar-br;return String(a.verified_until||'').localeCompare(String(b.verified_until||''));});
+  var rows=act.map(function(v){
+    var dl=_brandDaysLeft(v.verified_until);
+    var warn='',style='';
+    if(v.branding==='action_required'){warn='<b style="color:#b23b2e">потрібна дія в кабінеті Bolt!</b>';style='background:#fdeaea';}
+    else if(v.branding==='processing'){warn='<span style="color:#8a6100">фото на перевірці</span>';}
+    else if(dl!=null&&dl<=7){warn='<b style="color:#b23b2e">закінчується через '+dl+' дн.</b>';style='background:#fdeaea';}
+    else if(dl!=null&&dl<=14){warn='<b style="color:#8a6100">лишилось '+dl+' дн.</b>';style='background:#fff6e6';}
+    else if(dl!=null){warn='<span style="color:#0a7d33">ще '+dl+' дн.</span>';}
+    return '<tr'+(style?' style="'+style+'"':'')+'><td>'+v.dot+' '+v.label+'</td><td style="font-weight:700">'+v.car+'</td><td>'+(v.verified_until||'—')+'</td><td>'+warn+'</td></tr>';
+  }).join('');
+  var c=s.counts||{};
+  var sum='✅ діючих: <b>'+(c.verified||0)+'</b>'
+    +(c.action_required?' · 🔴 потрібна дія: <b style="color:#b23b2e">'+c.action_required+'</b>':'')
+    +(c.processing?' · 🟡 на перевірці: <b>'+c.processing+'</b>':'')
+    +' · ⚪ закінчилось: <b>'+expired+'</b> · без брендування: <b>'+none+'</b>';
+  return '<div style="margin:10px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px">'
+    +'<h3 style="margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:15px">🏷 Статус брендування Bolt <span style="font-size:11px;color:var(--muted);font-weight:400">живі дані з API · оновлюється саме</span></h3>'
+    +'<div style="font-size:13px;margin:0 0 8px">'+sum+'</div>'
+    +(rows?'<table class="otable"><thead><tr><th>Статус</th><th>Авто</th><th>Діє до</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="st-empty">Нема авто з активним брендуванням Bolt.</div>')
+    +'</div>';
+}
+async function brandStatusLoad(){
+  if(window._brandStatusData!==undefined&&(Date.now()-(window._brandStatusTs||0))<10*60*1000)return;
+  window._brandStatusTs=Date.now();
+  try{
+    var r=await fetch('/api/bolt-status?brand=1',{headers:{accept:'application/json'}});
+    window._brandStatusData=await r.json();
+  }catch(e){window._brandStatusData={ok:false,error:(e&&e.message)||'помилка'};}
+  var el=document.getElementById('brand-status-box');if(el)el.innerHTML=brandStatusHtml();
+}
 function renderBranding(){var el=document.getElementById('branding');if(!el)return;
   if(!DAYS||!Object.keys(DAYS).length){el.innerHTML='<h1>🏷 <span class="accent">Брендування</span></h1>'+brandUploadBox()+'<p class="sub" style="margin-top:10px">Ще нема щоденних даних — але файл брендування можна завантажити вже зараз.</p>';return;}
   if(weekMon&&!/^\d{4}-\d{2}-\d{2}$/.test(weekMon))weekMon=null;
@@ -4606,9 +4651,11 @@ function renderBranding(){var el=document.getElementById('branding');if(!el)retu
   el.innerHTML='<h1>🏷 <span class="accent">Брендування</span></h1>'+brandPeriodTabs()+brandUploadBox()
     +'<div class="wk-nav"><button class="wk-arrow" onclick="brandStep(-1)">\u2039</button><div class="wk-lab"><b>'+monL+' \u2013 '+sunL+'</b><span>тиждень '+wk+' \u00b7 '+rows.length+' авто</span></div><button class="wk-arrow" onclick="brandStep(1)">\u203a</button></div>'
     +brandWeekBadge(weekMon)
+    +'<div id="brand-status-box">'+brandStatusHtml()+'</div>'
     +'<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--ink2)">Частка водія від брендування:</span><input type="number" inputmode="decimal" min="0" max="100" step="1" value="'+pct+'" onchange="brandSetSplit(this.value)" style="width:72px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;font-family:inherit"><span style="font-size:14px;font-weight:700;color:var(--ink)">%</span><span style="font-size:12px;color:var(--muted)">Bolt + Uklon</span></div>'
     +'<div class="br-grand">Разом брендування: <b>'+_m(sT)+' \u20b4</b> <span style="font-weight:400;color:var(--muted)">(Bolt '+_m(sB)+' + Uklon '+_m(sU)+')</span> \u00b7 водіям ('+pct+'%): <b>'+_m(sShare)+' \u20b4</b></div>'
-    +tableHtml;}
+    +tableHtml;
+  brandStatusLoad();}
 function _statusOverall(bg,ug){var gs=[bg,ug].filter(Boolean);if(gs.indexOf('on_order')>=0)return 'on_order';if(gs.indexOf('free')>=0)return 'free';if(gs.indexOf('break')>=0)return 'break';if(gs.indexOf('offline')>=0)return 'offline';return 'other';}
 function statusHide(pl){var h={};try{h=JSON.parse(localStorage.getItem('status_hidden')||'{}');}catch(e){}h[pl]=true;try{localStorage.setItem('status_hidden',JSON.stringify(h));}catch(e){}renderStatus(true);}
 function statusUnhideAll(){try{localStorage.removeItem('status_hidden');}catch(e){}renderStatus(true);}

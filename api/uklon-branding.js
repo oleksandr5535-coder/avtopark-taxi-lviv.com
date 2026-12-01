@@ -59,7 +59,10 @@ async function getCalculation(calcId, fleetId, programId, H) {
 
 import { requireStaff } from './_auth.js';
 export default async function handler(req, res) {
-  if (!(await requireStaff(req, res))) return;
+  // перегляд у браузері: ?key=CRON_SECRET замість входу в дашборд
+  const qk = req.query && req.query.key;
+  const byKey = qk && process.env.CRON_SECRET && String(qk).trim() === process.env.CRON_SECRET;
+  if (!byKey && !(await requireStaff(req, res))) return;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   try {
     const id = process.env.UKLON_CLIENT_ID;
@@ -77,6 +80,46 @@ export default async function handler(req, res) {
 
     const token = await auth(id, secret);
     const H = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/json' };
+
+    // ?probe=1 — діагностика: що Uklon реально віддає по брендуванню авто
+    // (сирі поля програм/періодів/нарахувань + кандидатні адреси зі статусами авто)
+    if (q.probe) {
+      const out = { ok: true, probe: true };
+      try { out.programs_raw = await getJSON(BASE + '/api/bonuses/fleet-branding-bonus-programs/' + fleetId, H); }
+      catch (e) { out.programs_err = String(e && e.message); }
+      try {
+        const progs = (out.programs_raw || []).filter(p => p && p.status === 'active');
+        if (progs[0]) {
+          const periods = await getJSON(BASE + '/api/bonuses/branding-periods?fleet_id=' + fleetId + '&program_id=' + progs[0].id, H);
+          out.period_raw = (periods || [])[0] || null;
+          const per = (periods || []).find(p => p && p.calculation_id);
+          if (per) {
+            const calc = await getCalculation(per.calculation_id, fleetId, progs[0].id, H);
+            out.calculation_keys = calc ? Object.keys(calc) : null;
+            out.calculation_item_raw = (calc && calc.items && calc.items[0]) || null;
+          }
+        }
+      } catch (e) { out.calc_err = String(e && e.message); }
+      const cands = [
+        '/api/fleets/' + fleetId + '/vehicles?limit=50&offset=0',
+        '/api/fleets/' + fleetId + '/vehicles',
+        '/api/vehicles?fleet_id=' + fleetId,
+        '/api/fleets/' + fleetId + '/drivers?limit=50&offset=0',
+        '/api/bonuses/branding-verifications?fleet_id=' + fleetId,
+        '/api/bonuses/vehicle-branding-statuses?fleet_id=' + fleetId,
+        '/api/fleets/' + fleetId + '/branding',
+        '/api/fleets/' + fleetId,
+      ];
+      out.endpoints = [];
+      for (const c of cands) {
+        try {
+          const r = await fetch(BASE + c, { headers: H });
+          const t = await r.text();
+          out.endpoints.push({ url: c, status: r.status, body: t.slice(0, 600) });
+        } catch (e) { out.endpoints.push({ url: c, status: 'ERR', body: String(e && e.message).slice(0, 160) }); }
+      }
+      return res.status(200).send(JSON.stringify(out, null, 2));
+    }
 
     const programs = await getActivePrograms(fleetId, H);
     if (!programs.length) {
