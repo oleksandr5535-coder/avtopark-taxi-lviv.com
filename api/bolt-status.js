@@ -340,7 +340,10 @@ async function handlerV1(req, res) {
 
 import { requireStaff } from './_auth.js';
 export default async function handler(req, res) {
-  if (!(await requireStaff(req, res))) return;
+  // перегляд очима в браузері: ?key=CRON_SECRET замість входу в дашборд
+  const qk = req.query && req.query.key;
+  const byKey = qk && process.env.CRON_SECRET && qk === process.env.CRON_SECRET;
+  if (!byKey && !(await requireStaff(req, res))) return;
   try {
     const q = req.query || {};
 
