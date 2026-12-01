@@ -121,6 +121,28 @@ export default async function handler(req, res) {
       return res.status(200).send(JSON.stringify(out, null, 2));
     }
 
+    // ?vehicles=1 — список авто парку з прапорцем брендування Uklon (hasBranding: так/ні)
+    if (q.vehicles) {
+      const out = []; const limit = 50; let offset = 0;
+      for (let guard = 0; guard < 10; guard++) {
+        const j = await getJSON(BASE + '/api/fleets/' + fleetId + '/vehicles?limit=' + limit + '&offset=' + offset, H);
+        const arr = (j && j.data) || [];
+        for (const v of arr) out.push({
+          plate: v.licencePlate || '',
+          driver: (v.driver && v.driver.fullName) || '',
+          has_branding: !!(v.uklon && v.uklon.hasBranding),
+          comfort: (v.uklon && v.uklon.comfortLevel) || '',
+        });
+        if (arr.length < limit) break;
+        offset += limit;
+      }
+      return res.status(200).send(JSON.stringify({
+        ok: true, count: out.length,
+        branded: out.filter(x => x.has_branding).length,
+        vehicles: out,
+      }));
+    }
+
     const programs = await getActivePrograms(fleetId, H);
     if (!programs.length) {
       res.status(200).send(JSON.stringify({ ok: true, weeks: {}, count_weeks: 0, programs: [], note: 'Нема активних програм брендування' }));
