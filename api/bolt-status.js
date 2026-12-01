@@ -120,17 +120,30 @@ async function buildV2() {
     });
   }
 
+  // авто, які вже на лінії: офлайн-рядки по них не показуємо,
+  // а кількох офлайн-водіїв одного авто зливаємо в один рядок
+  const onlinePlates = new Set(drivers.map(d => String(d.car).toUpperCase()).filter(p => p && p !== '—'));
+  const offByPlate = {};
   for (const d of roster) {
     if (d.is_online || (d.uuid && seen.has(d.uuid))) continue;
     const sel = d.vehicles && d.vehicles.selected;
-    const st = STATE2.offline;
-    drivers.push({
-      car: (sel && sel.registration_number) || '—',
-      driver: fullName(d),
-      state: 'offline', label: st.label, group: st.group, dot: st.dot,
-      mins_ago: null, lat: null, lng: null, order: null,
-    });
+    const car = (sel && sel.registration_number) || '—';
+    const plate = String(car).toUpperCase();
+    if (plate !== '—' && onlinePlates.has(plate)) continue;
+    const name = fullName(d);
+    const key = plate === '—' ? '—' + Object.keys(offByPlate).length : plate;
+    if (offByPlate[key]) {
+      if (name && offByPlate[key].driver.indexOf(name) === -1) offByPlate[key].driver += ', ' + name;
+    } else {
+      const st = STATE2.offline;
+      offByPlate[key] = {
+        car, driver: name,
+        state: 'offline', label: st.label, group: st.group, dot: st.dot,
+        mins_ago: null, lat: null, lng: null, order: null,
+      };
+    }
   }
+  drivers.push(...Object.values(offByPlate));
 
   // сортування: на замовленні -> вільні -> перерва -> офлайн; всередині — за номером авто
   const order = { on_order: 0, free: 1, break: 2, offline: 3 };
@@ -172,7 +185,7 @@ async function buildBrand() {
   const token = await getToken(true);
   const vehicles = []; const limit = 1000; let offset = 0;
   for (let guard = 0; guard < 5; guard++) {
-    const j = await post(API2, token, 'getVehicles', { company_id: COMPANY_ID, offset, limit });
+    const j = await post(API2, token, 'getVehicles', { company_id: COMPANY_ID, statuses: ['active'], offset, limit });
     const arr = (j && j.data && j.data.vehicles) || [];
     vehicles.push(...arr);
     if (arr.length < limit) break;
