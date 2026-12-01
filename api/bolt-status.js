@@ -63,7 +63,9 @@ const STATE2 = {
 };
 
 function fullName(d) {
-  return (d && (d.display_name || [d.first_name, d.last_name].filter(Boolean).join(' '))) || '';
+  if (!d) return '';
+  const full = [d.first_name, d.last_name].filter(Boolean).join(' ');
+  return full || d.display_name || '';
 }
 
 // v2 getDrivers: повний список водіїв (з пагінацією про запас)
