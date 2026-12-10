@@ -320,6 +320,87 @@ tb.innerHTML=all.map(x=>'<tr><td>'+(x.drv||'')+'</td><td>'+x.d.slice(5)+'</td><t
   return page('Bolt незавершені', '<h2>Незавершені записи з грошима: тиждень від ' + esc(monday) + '</h2><p>«Двійник = ТАК» означає, що поруч є завершена поїздка того ж водія з тим самим net. Такі записи наш код навмисно не рахує.</p><p id="st"><b>Починаю…</b></p><table><thead><tr><th>Водій</th><th>День</th><th>Статус</th><th>net</th><th>ціна</th><th>комісія</th><th>скас.</th><th>чайові</th><th>причина</th><th>створено</th><th>оплата</th><th>Двійник</th></tr></thead><tbody id="tb"></tbody></table><script>' + script + '</script>');
 }
 
+// ===== НОВЕ (спека 12.2026): getDriverActivitySummary — заробіток водія за тиждень =====
+// Питання, на яке відповідає ?act=1: ride_earnings.total — це ЧИСТЕ чи ВАЛОВИЙ?
+async function actJson(monday) {
+  const token = await getToken(false);
+  const end = new Date(new Date(monday + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10);
+  const drivers = []; let offset = 0;
+  for (let g = 0; g < 20; g++) {
+    const body = { company_id: COMPANY_ID, start_date: monday, end_date: end, offset, limit: 100 };
+    let j = null;
+    for (let t = 0; t < 5; t++) {
+      const r = await fetchT(BASE + 'getDriverActivitySummary', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 25000);
+      j = await r.json(); if (j.code === 1005) { await nap(2500 * (t + 1)); continue; } break;
+    }
+    if (!j || j.code !== 0) throw new Error('v2 activity: ' + (j && j.code) + ' ' + (j && j.message) + ' ' + JSON.stringify((j && j.validation_errors) || '').slice(0, 300));
+    const arr = (j.data && j.data.drivers) || [];
+    for (const d of arr) {
+      const dr = d.driver || {};
+      const nm = [dr.first_name, dr.last_name].filter(Boolean).join(' ') || dr.display_name || '?';
+      const re = d.ride_earnings || {}; const bm = {};
+      (re.by_method || []).forEach(m => { if (m && m.payment_method) bm[m.payment_method] = m.amount || 0; });
+      const ot = d.online_time || {}; const orq = d.order_requests || {};
+      drivers.push({
+        name: nm,
+        total: re.total || 0, currency: re.currency || '',
+        cash: bm.cash || 0, in_app: bm.in_app || 0, card: bm.card_terminal || 0, business: bm.business || 0,
+        finished: orq.finished || 0,
+        km: (d.distance && d.distance.on_ride_km) || 0,
+        online_h: Math.round(((ot.waiting_seconds || 0) + (ot.on_ride_seconds || 0) + (ot.on_break_seconds || 0)) / 360) / 10,
+      });
+    }
+    if (arr.length < 100) break; offset += 100; await nap(700);
+  }
+  return { monday, end, drivers };
+}
+function lastMonday() {
+  const now = new Date(Date.now() + 2 * 3600e3); // ~Київ
+  const dow = (now.getUTCDay() + 6) % 7; // 0=Пн
+  const thisMon = new Date(now.getTime() - dow * 864e5);
+  const prevMon = new Date(thisMon.getTime() - 7 * 864e5);
+  return prevMon.toISOString().slice(0, 10);
+}
+function actPage(monday) {
+  const script = `
+const key=new URLSearchParams(location.search).get('key');const mon=${JSON.stringify(monday)};
+const days=[];const d0=new Date(mon+'T12:00:00Z');for(let i=0;i<7;i++)days.push(new Date(d0.getTime()+i*864e5).toISOString().slice(0,10));
+const st=document.getElementById('st'),tb=document.getElementById('tb'),vd=document.getElementById('vd');
+const f=x=>(Math.round(x*100)/100).toFixed(2);const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const nk=n=>String(n||'').toLowerCase().replace(/[’'\`]/g,'').split(/\\s+/).filter(Boolean).sort().join('|');
+(async()=>{
+st.textContent='Тягну новий метод getDriverActivitySummary…';
+let act;try{const r=await fetch(location.pathname+'?v2=1&key='+encodeURIComponent(key)+'&actjson='+mon);act=await r.json();}catch(e){st.textContent='Помилка: '+e.message;return}
+if(!act.ok){st.textContent='v2 activity: '+(act.error||'помилка');return}
+const A={};act.drivers.forEach(d=>{A[nk(d.name)]=d});
+const V={};
+for(const d of days){let ok=false;for(let t=0;t<8&&!ok;t++){st.textContent='Старий API: вантажу '+d+(t?' (повтор '+t+')':'')+'…';
+try{const r=await fetch(location.pathname+'?v2=1&key='+encodeURIComponent(key)+'&dayagg='+d);const j=await r.json();
+if(j.ok){ok=true;Object.entries(j.drivers).forEach(([n,a])=>{const k=nk(n);const x=V[k]||(V[k]={name:n,net:0,gross:0,comm:0,tip:0});x.net+=a.net||0;x.gross+=a.gross||0;x.comm+=a.comm||0;x.tip+=a.tip||0});}
+else{st.textContent=d+': '+(j.error||'помилка')+' — повторюю';await sleep(4000)}}catch(e){st.textContent=d+': '+e.message;await sleep(4000)}}
+if(!ok){st.textContent='Не вдалося завантажити '+d;return}await sleep(1500)}
+st.textContent='Готово.';
+const keys=[...new Set([...Object.keys(A),...Object.keys(V)])].filter(k=>{const a=A[k],v=V[k];return (a&&a.total)||(v&&(v.net||v.gross))}).sort((x,y)=>((A[y]&&A[y].total)||0)-((A[x]&&A[x].total)||0));
+let S={v2:0,net:0,gross:0,cash:0,tip:0};
+tb.innerHTML=keys.map(k=>{const a=A[k]||{},v=V[k]||{};const nm=(a.name||v.name||'?');const dN=(a.total||0)-(v.net||0),dG=(a.total||0)-(v.gross||0);
+S.v2+=a.total||0;S.net+=v.net||0;S.gross+=v.gross||0;S.cash+=a.cash||0;S.tip+=v.tip||0;
+const cl=x=>Math.abs(x)<1?'style="color:#0a7d33;font-weight:700"':'';
+return '<tr><td>'+nm+'</td><td><b>'+f(a.total||0)+'</b></td><td>'+f(v.net||0)+'</td><td '+cl(dN)+'>'+f(dN)+'</td><td>'+f(v.gross||0)+'</td><td '+cl(dG)+'>'+f(dG)+'</td><td>'+f(a.cash||0)+'</td><td>'+(a.finished||0)+'</td><td>'+f(v.tip||0)+'</td></tr>'}).join('')
++'<tr style="border-top:2px solid #999"><td><b>РАЗОМ</b></td><td><b>'+f(S.v2)+'</b></td><td><b>'+f(S.net)+'</b></td><td>'+f(S.v2-S.net)+'</td><td><b>'+f(S.gross)+'</b></td><td>'+f(S.v2-S.gross)+'</td><td>'+f(S.cash)+'</td><td></td><td>'+f(S.tip)+'</td></tr>';
+const pn=S.net?Math.abs(S.v2-S.net)/S.net*100:999,pg=S.gross?Math.abs(S.v2-S.gross)/S.gross*100:999,pnt=S.net?Math.abs(S.v2-S.net-S.tip)/S.net*100:999;
+let msg;
+if(pn<1)msg='✅ ВЕРДИКТ: ride_earnings ≈ НАШЕ ЧИСТЕ (різниця '+f(pn)+'%). Новий метод віддає чистий заробіток — касу можна переводити на v2!';
+else if(pnt<1)msg='✅ ВЕРДИКТ: ride_earnings ≈ ЧИСТЕ + ЧАЙОВІ (різниця '+f(pnt)+'%). Чисте = ride_earnings мінус чайові.';
+else if(pg<2)msg='⚠️ ВЕРДИКТ: ride_earnings ≈ ВАЛОВИЙ, тобто брудне (різниця '+f(pg)+'%). Комісію новий метод не знімає — чисте з нього не взяти.';
+else msg='❓ ВЕРДИКТ: не збігається ні з чистим ('+f(pn)+'%), ні з валовим ('+f(pg)+'%). Треба розбиратися, що саме Bolt кладе в цю суму.';
+vd.innerHTML='<div style="padding:12px 14px;border:2px solid #333;border-radius:10px;font-size:15px;margin:10px 0"><b>'+msg+'</b></div>';
+})();`;
+  return page('Bolt v2: перевірка заробітку', '<h2>Новий метод getDriverActivitySummary: тиждень ' + esc(monday) + '</h2>'
+    + '<p>Порівнюємо суму з нового методу (ride_earnings) проти старого API: «наше чисте» (net_earnings, як рахує дашборд) і «валовий» (до комісії). З чим збіжиться — те воно і є.</p>'
+    + '<p id="st"><b>Починаю…</b></p><div id="vd"></div>'
+    + '<table><thead><tr><th>Водій</th><th>v2 ride_earnings</th><th>v1 чисте</th><th>Δ до чистого</th><th>v1 валовий</th><th>Δ до валового</th><th>v2 готівка</th><th>v2 заверш.</th><th>v1 чайові</th></tr></thead><tbody id="tb"></tbody></table><script>' + script + '</script>');
+}
+
 export async function probeV2(req, res) {
   const q = req.query || {};
   const h = String(req.headers['authorization'] || '');
@@ -330,12 +411,13 @@ export async function probeV2(req, res) {
   }
   try {
     if (q.token) { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.status(200).send(await getToken()); }
+    if (q.actjson) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); try { return res.status(200).send(JSON.stringify(Object.assign({ ok: true }, await actJson(String(q.actjson))))); } catch (e) { return res.status(200).send(JSON.stringify({ ok: false, error: String(e && e.message || e) })); } }
     if (q.daynf) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); try { return res.status(200).send(JSON.stringify(Object.assign({ ok: true }, await dayNF(String(q.daynf))))); } catch (e) { return res.status(200).send(JSON.stringify({ ok: false, error: String(e && e.message || e) })); } }
     if (q.dayagg2) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); try { return res.status(200).send(JSON.stringify(Object.assign({ ok: true }, await dayAgg2(String(q.dayagg2))))); } catch (e) { return res.status(200).send(JSON.stringify({ ok: false, error: String(e && e.message || e) })); } }
     if (q.dayagg) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); try { return res.status(200).send(JSON.stringify(Object.assign({ ok: true }, await dayAgg(String(q.dayagg))))); } catch (e) { return res.status(200).send(JSON.stringify({ ok: false, error: String(e && e.message || e) })); } }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).send(q.nf ? nfPage(String(q.nf)) : q.week2 ? week2Page(String(q.week2)) : q.dayagg ? null : q.week ? weekPage(String(q.week)) : q.v1shape ? await v1ShapePage() : q.guess ? await guessPage() : q.shape ? await shapePage() : q.spec ? await specPage() : await probePage());
+    return res.status(200).send(q.act ? actPage(q.act === '1' ? lastMonday() : String(q.act)) : q.nf ? nfPage(String(q.nf)) : q.week2 ? week2Page(String(q.week2)) : q.dayagg ? null : q.week ? weekPage(String(q.week)) : q.v1shape ? await v1ShapePage() : q.guess ? await guessPage() : q.shape ? await shapePage() : q.spec ? await specPage() : await probePage());
   } catch (e) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(page('Помилка', '<h2>Помилка</h2><pre class="mono">' + esc(e && e.message) + '</pre>'));
