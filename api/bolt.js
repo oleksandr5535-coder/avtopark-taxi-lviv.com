@@ -48,6 +48,9 @@ function kyivOffsetSec(date) {
   return (asUTC - date.getTime()) / 1000;
 }
 
+const RETRY_MS = +process.env.BOLT_RETRY_MS || 1300;
+const nap = ms => new Promise(r => setTimeout(r, ms));
+
 async function fetchPage(company, token, start_ts, end_ts, offset, limit, trt) {
   const reqBody = {
     company_ids: [company], company_id: company,
@@ -68,7 +71,13 @@ async function fetchAll(company, token, start_ts, end_ts, trt) {
   const limit = 1000;
   let offset = 0, all = [], meta = {}, total = null;
   for (let guard = 0; guard < 50; guard++) {
-    const j = await fetchPage(company, token, start_ts, end_ts, offset, limit, trt);
+    // 1005 TOO_MANY_REQUESTS: Bolt просить зачекати — чекаємо й повторюємо (разом до ~20 с)
+    let j = null;
+    for (let t = 0; t < 6; t++) {
+      j = await fetchPage(company, token, start_ts, end_ts, offset, limit, trt);
+      if (!j || j.code !== 1005) break;
+      if (t < 5) await nap(RETRY_MS * (t + 1));
+    }
     // Bolt повертає помилку зі статусом 200 і ненульовим code — без цієї перевірки вона виглядала як «0 поїздок»
     if (j && j.code) throw new Error('Bolt ' + j.code + ' ' + (j.message || ''));
     const d = (j && j.data) ? j.data : {};
@@ -89,10 +98,9 @@ async function fetchAll(company, token, start_ts, end_ts, trt) {
 async function fetchPark(company, token, start_ts, end_ts, mode) {
   if (mode === 'none') return fetchAll(company, token, start_ts, end_ts, null);
   if (mode === 'price_review') return fetchAll(company, token, start_ts, end_ts, 'price_review');
-  const [cr, pr] = await Promise.all([
-    fetchAll(company, token, start_ts, end_ts, null),
-    fetchAll(company, token, start_ts, end_ts, 'price_review'),
-  ]);
+  // по черзі, а не разом: два парки паралельно впираються в ліміт запитів Bolt
+  const cr = await fetchAll(company, token, start_ts, end_ts, null);
+  const pr = await fetchAll(company, token, start_ts, end_ts, 'price_review');
   const prSet = new Set(pr.orders.map(o => o.order_reference));
   // беремо всі поїздки price_review (гроші за правильний день) + скасування зі створеного набору
   return { meta: pr.meta, orders: pr.orders.concat(cr.orders.filter(o => !prSet.has(o.order_reference) && o.order_status !== 'finished')) };

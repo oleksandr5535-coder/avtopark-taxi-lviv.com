@@ -174,15 +174,16 @@ function ev(w, code) { return w.eval(code); }
   fs.writeFileSync(tmp + '/package.json', '{"type":"module"}');
   const API = path.join(path.dirname(path.resolve(FILE)), 'api'); fs.readdirSync(API).forEach(f => fs.copyFileSync(path.join(API, f), path.join(tmp, f)));
   process.env.BOLT_CLIENT_ID = process.env.BOLT_CLIENT_SECRET = 'x'; delete process.env.REQUIRE_AUTH;
-  let deny = 0;
+  let deny = 0, busy = 0; process.env.BOLT_RETRY_MS = '5';
   global.fetch = async (u, o) => { u = String(u); let j = { access_token: 't' };
-    if (/getFleetOrders/.test(u)) { const b = JSON.parse(o.body); j = b.company_id === deny ? { code: 498810, message: 'COMPANY_NOT_ALLOWED' } : { code: 0, data: { company_id: b.company_id, orders: [{ order_reference: 'r' + b.company_id, order_status: 'finished' }] } }; }
+    if (/getFleetOrders/.test(u)) { const b = JSON.parse(o.body); j = busy-- > 0 ? { code: 1005, message: 'TOO_MANY_REQUESTS' } : b.company_id === deny ? { code: 498810, message: 'COMPANY_NOT_ALLOWED' } : { code: 0, data: { company_id: b.company_id, orders: [{ order_reference: 'r' + b.company_id, order_status: 'finished' }] } }; }
     if (/getOnlineDrivers|getDrivers/.test(u)) { const b = JSON.parse(o.body); const rent = b.company_id === 387814; j = b.company_id === deny ? { code: 498810, message: 'COMPANY_NOT_ALLOWED' } : { code: 0, data: { drivers: /Online/.test(u) ? [{ uuid: rent ? 'b' : 'a', first_name: rent ? 'Р' : 'Т', vehicle: { registration_number: rent ? 'R' : 'T' }, current_state: { code: 'waiting' } }] : [] } }; }
     return { ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) }; };
   const call = async (f, query) => { const m = await import(path.join(tmp, f)); let body; const res = { setHeader() {}, status() { return this; }, send(b) { body = b; return this; } }; console.warn = () => {}; await m.default({ query, headers: {}, url: '' }, res); return JSON.parse(body); };
   let j = await call('bolt.js', { date: D1 });
   check('обидва парки, кожна поїздка з _park', j.orders.orders.map(o => o._park + o.order_reference).join() === 'tradr25859,rentr387814', JSON.stringify(j));
   j = await call('bolt.js', { date: D1, park: 'trad' }); check('?park=trad — лише традиційний', j.orders.orders.length === 1 && !j.parks.rent);
+  busy = 4; j = await call('bolt.js', { date: D1 }); check('Bolt просить зачекати (1005): повтор, обидва парки на місці', j.parks.trad.ok && j.parks.rent.ok && j.orders.orders.length === 2, JSON.stringify(j.parks)); busy = 0;
   deny = 387814; j = await call('bolt.js', { date: D1 }); check('немає доступу до орендного: традиційний працює, причина в parks', j.ok && j.orders.orders.length === 1 && /498810/.test(j.parks.rent.error));
   j = await call('bolt-status.js', {}); check('статус: те саме', j.ok && j.drivers.length === 1 && !j.parks.rent.ok);
   deny = 0; j = await call('bolt-status.js', {}); check('статус: обидва парки', j.drivers.map(d => d.park).sort().join() === 'rent,trad');
