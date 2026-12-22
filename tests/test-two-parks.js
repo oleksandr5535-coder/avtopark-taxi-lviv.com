@@ -127,6 +127,10 @@ function ev(w, code) { return w.eval(code); }
   check('орендний водій: позначка rent', JSON.parse(drv(D1, 'all', 'Андрій')).park === 'rent');
   check('старий день без оренди: суми однакові, водії без позначок', net(OLD, 'all') === net(OLD, 'trad') && net(OLD, 'rent') === 0 && !JSON.parse(drv(OLD, 'all', 'Олег')).park);
 
+  ev(w, "saveDrvPass('Андрій Орендний',{type:'lease'})");
+  check('орендний водій із типом «лізинг» у базі видний і в тижні, і на зведенні', ev(w, "DATA=hydrate(DAYS['" + D1 + "']);boot();shown().some(function(o){return /Андрій/.test(o.name)})&&weekAgg('2026-10-26').list.some(function(m){return /Андрій/.test(m.name)})"));
+  check('у недобір до плану орендного водія не рахуємо', !ev(w, "fleetMiss().shortList.some(function(x){return /Андрій/.test(x.n)})"));
+
   console.log('Перемикач');
   const cloud0 = JSON.stringify(CLOUD.get('day:' + D1));
   for (const m of ['rent', 'trad', 'all']) {
