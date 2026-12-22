@@ -3506,7 +3506,7 @@ function _wkLab(k){return k.slice(8,10)+'.'+k.slice(5,7);}
 function weekStep(dir){if(!weekMon)return;var d=new Date(weekMon+'T00:00:00');d.setDate(d.getDate()+dir*7);weekMon=_wkYmd(d);renderWeek();}
 function weekAgg(mon,all){var keys=weekKeys(mon);var present=keys.filter(function(k){return DAYS&&DAYS[k];});var map={};
  keys.forEach(function(k){if(!(DAYS&&DAYS[k]))return;var H=(typeof rptHy==='function')?rptHy(k):DAYS[k];var drv=(H&&H.drivers)||[];var dayAgg={};
-  drv.forEach(function(o){if(!(((all)||isTaxi(o))&&!isHiddenOn(o.name,k)))return;if(!((o.net||0)>0||(o.orders||0)>0||(o.online||0)>0))return;
+  drv.forEach(function(o){if(!(((all)||isTaxi(o))&&!isHiddenOn(o.name,k)))return;if(!all)o=taxiPart(o);if(!((o.net||0)>0||(o.orders||0)>0||(o.online||0)>0))return;
    var nk=rpt_toks(o.name).join('|');var d=dayAgg[nk]||(dayAgg[nk]={name:o.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,plan:0,bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
    d.net+=o.net||0;d.gross+=o.gross||0;d.orders+=o.orders||0;d.online+=o.online||0;d.idle+=o.idle||0;d.cash+=(o.b_cash||0)+(o.u_cash||0);d.km+=(o.b_km||0)+(o.u_km||0);var _rp=o.rp||null;if(_rp){d.rNet=(d.rNet||0)+_rp.net;d.rCash=(d.rCash||0)+_rp.cash;}d.bGross+=(o.b_gross||0)-(_rp?_rp.gross:0);d.bGrossFin+=(o.b_gross_fin!=null?o.b_gross_fin:(o.b_gross||0))-(_rp?_rp.gross:0);d.bComp+=(o.b_comp||0)-(_rp?_rp.comp:0);if(!_rp||o.park==='both')d.trad=1;d.uOrd+=o.u_orders||0;d.plan+=planOf(o);d.kmTotal+=o.km_total||0;d.gpsKm+=o.gps_km||0;if(o.plate_norm)d.plate_norm=o.plate_norm;});
   Object.keys(dayAgg).forEach(function(nk){var d=dayAgg[nk];var m=map[nk]||(map[nk]={name:d.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,days:0,done:0,planSum:0,perDay:{},bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
@@ -3832,6 +3832,7 @@ function workedToday(o){
 function shown(){
   if(typeof A==='undefined'||!Array.isArray(A))return [];
   var base=A.filter(function(o){return inScope(o)&&!isHidden(o.name)&&workedToday(o);});
+  if(drvScope()!=='all')base=base.map(taxiPart).filter(workedToday);
   return selDrivers.size?base.filter(function(o){return selDrivers.has(o.name);}):base;
 }
 function lastDriverByPlate(){var map={};try{var ks=Object.keys(DAYS||{}).sort();ks.forEach(function(k){var d=DAYS[k];var drv=(d&&d.drivers)||[];drv.forEach(function(o){if(o&&o.plate_norm&&o.name)map[o.plate_norm]=o.name;});});}catch(e){}(A||[]).forEach(function(o){if(o&&o.plate_norm&&o.name)map[o.plate_norm]=o.name;});return map;}
@@ -4180,6 +4181,9 @@ function parkLight(d,mode){
     out.push(x);});
   return Object.assign({},d,{drivers:out,_parkView:mode});
 }
+/* Водій типу «оренда/лізинг» у базі, який має поїздки в орендному парку: у загальні суми
+   беремо лише орендну частину. Його Uklon і традиційний Bolt туди не входили раніше — не входять і тепер. */
+function taxiPart(o){return (o&&o.rp&&o.park==='both'&&ownOf(o)!=='taxi')?parkLight({drivers:[o]},'rent').drivers[0]:o;}
 function parkView(D,mode){
   mode=mode||parkMode();if(!D||mode==='all'||D._parkView)return D;
   if(!D._parts)return parkLight(D,mode);
@@ -4204,10 +4208,10 @@ function renderParkBar(){
   var m=parkMode(),all=0,rent=0,nR=0,lab='',ok=false;
   try{
     if(view==='week'&&weekMon){
-      weekKeys(weekMon).forEach(function(k){var H=rptHy(k,'all');((H&&H.drivers)||[]).forEach(function(o){if(!isTaxi(o)||isHiddenOn(o.name,k))return;all+=o.net||0;rent+=(o.rp&&o.rp.net)||0;});});
+      weekKeys(weekMon).forEach(function(k){var H=rptHy(k,'all');((H&&H.drivers)||[]).forEach(function(o){if(!isTaxi(o)||isHiddenOn(o.name,k))return;o=taxiPart(o);all+=o.net||0;rent+=(o.rp&&o.rp.net)||0;});});
       lab='тиждень з '+_wkLab(weekMon);ok=true;
     }else if(['overview','drivers','owner','cars','morning'].indexOf(view)>=0){
-      var H=rptHy(DATA.date,'all');((H&&H.drivers)||[]).forEach(function(o){if(!inScope(o)||isHidden(o.name)||!workedToday(o))return;all+=o.net||0;if(o.rp){rent+=o.rp.net;nR++;}});
+      var H=rptHy(DATA.date,'all');((H&&H.drivers)||[]).forEach(function(o){if(!inScope(o)||isHidden(o.name)||!workedToday(o))return;if(drvScope()!=='all')o=taxiPart(o);all+=o.net||0;if(o.rp){rent+=o.rp.net;nR++;}});
       lab=DATA.date_label||'';ok=true;
     }
   }catch(e){console.error('parkBar',e);ok=false;}
@@ -5021,7 +5025,7 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
   }).join('');
   el.innerHTML='<h1>📦 <span class="accent">Завантажено</span></h1><p class="sub">Що є в системі — по місяцях і тижнях (пн–нд). Зелені клітинки — дні зі щоденними даними; під ними — брендування за тиждень.</p>'+body;
 }
-var APP_BUILD_N=116;
+var APP_BUILD_N=117;
 var APP_BUILD='збірка 22.12 · v'+APP_BUILD_N;
 async function versionCheck(){if(typeof supa==='undefined'||!supa)return;try{
   var r=await supa.from('app_data').select('value').eq('key','kv:appbuild').maybeSingle();

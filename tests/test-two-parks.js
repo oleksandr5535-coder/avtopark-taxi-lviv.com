@@ -131,6 +131,15 @@ function ev(w, code) { return w.eval(code); }
   check('орендний водій із типом «лізинг» у базі видний і в тижні, і на зведенні', ev(w, "DATA=hydrate(DAYS['" + D1 + "']);boot();shown().some(function(o){return /Андрій/.test(o.name)})&&weekAgg('2026-10-26').list.some(function(m){return /Андрій/.test(m.name)})"));
   check('у недобір до плану орендного водія не рахуємо', !ev(w, "fleetMiss().shortList.some(function(x){return /Андрій/.test(x.n)})"));
 
+  // Олег: лізинг у базі, 375 Bolt trad + 300 Uklon + 300 rent → у «Усі» лише 300 орендних; сума «Традиційного» на кнопці = сума в режимі «Традиційний»
+  ev(w, "saveDrvPass('Олег Коваль',{type:'lease'})");
+  const wk = m => ev(w, "window._park='" + m + "';weekAgg('2026-10-26').list.reduce(function(a,x){return a+x.net},0)");
+  const W = { all: wk('all'), trad: wk('trad'), rent: wk('rent') }; ev(w, "window._park='all'");
+  check('лізинговий водій у двох парках: Усі = Традиційний + Орендний, Uklon лізингу не додається', W.all === W.trad + W.rent && W.trad === 2 * 675 && W.rent === 1800, JSON.stringify(W));
+  const sh = ev(w, "DATA=hydrate(DAYS['" + D1 + "']);boot();shown().reduce(function(a,o){return a+(o.net||0)},0)");
+  check('зведення так само: 675 + 900', sh === 1575, sh);
+  ev(w, "saveDrvPass('Олег Коваль',{type:'taxi'})");
+
   console.log('Перемикач');
   const cloud0 = JSON.stringify(CLOUD.get('day:' + D1));
   for (const m of ['rent', 'trad', 'all']) {
