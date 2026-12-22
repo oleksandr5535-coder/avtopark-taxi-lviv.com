@@ -2,9 +2,11 @@
 //   /api/bolt?date=YYYY-MM-DD            -> сирі поїздки (як було, але всі сторінки)
 //   /api/bolt?date=YYYY-MM-DD&summary=1  -> таблиця чистого по водіях (сума net_earnings)
 //   ...&summary=1&json=1                 -> те саме у JSON
+//   ...&park=trad | rent                 -> лише один парк (без параметра — обидва; кожна поїздка має _park)
 // OAuth2 (client_credentials). Змінні оточення: BOLT_CLIENT_ID, BOLT_CLIENT_SECRET
 
-const COMPANY_ID = 25859;
+import { parksFor } from './_parks.js';
+const COMPANY_ID = 25859;   // традиційний парк (для діагностики ?probe=1)
 const API = 'https://node.bolt.eu/fleet-integration-gateway/fleetIntegration/v1';
 
 // дозволити функції працювати довше за дефолтні 10 c (щоб не падала на холодному старті)
@@ -46,9 +48,9 @@ function kyivOffsetSec(date) {
   return (asUTC - date.getTime()) / 1000;
 }
 
-async function fetchPage(token, start_ts, end_ts, offset, limit, trt) {
+async function fetchPage(company, token, start_ts, end_ts, offset, limit, trt) {
   const reqBody = {
-    company_ids: [COMPANY_ID], company_id: COMPANY_ID,
+    company_ids: [company], company_id: company,
     start_ts, end_ts, offset, limit,
   };
   if (trt) reqBody.time_range_filter_type = trt;   // напр. "price_review"
@@ -62,11 +64,13 @@ async function fetchPage(token, start_ts, end_ts, offset, limit, trt) {
   catch (e) { throw new Error('Bolt відповів не-JSON (' + r.status + '): ' + txt.slice(0, 160)); }
 }
 
-async function fetchAll(token, start_ts, end_ts, trt) {
+async function fetchAll(company, token, start_ts, end_ts, trt) {
   const limit = 1000;
   let offset = 0, all = [], meta = {}, total = null;
   for (let guard = 0; guard < 50; guard++) {
-    const j = await fetchPage(token, start_ts, end_ts, offset, limit, trt);
+    const j = await fetchPage(company, token, start_ts, end_ts, offset, limit, trt);
+    // Bolt повертає помилку зі статусом 200 і ненульовим code — без цієї перевірки вона виглядала як «0 поїздок»
+    if (j && j.code) throw new Error('Bolt ' + j.code + ' ' + (j.message || ''));
     const d = (j && j.data) ? j.data : {};
     const arr = Array.isArray(d.orders) ? d.orders : [];
     if (offset === 0) {
@@ -79,6 +83,19 @@ async function fetchAll(token, start_ts, end_ts, trt) {
     offset += limit;
   }
   return { meta, orders: all };
+}
+
+// Поїздки одного парку за день. mode: merge (як портал) | none | price_review
+async function fetchPark(company, token, start_ts, end_ts, mode) {
+  if (mode === 'none') return fetchAll(company, token, start_ts, end_ts, null);
+  if (mode === 'price_review') return fetchAll(company, token, start_ts, end_ts, 'price_review');
+  const [cr, pr] = await Promise.all([
+    fetchAll(company, token, start_ts, end_ts, null),
+    fetchAll(company, token, start_ts, end_ts, 'price_review'),
+  ]);
+  const prSet = new Set(pr.orders.map(o => o.order_reference));
+  // беремо всі поїздки price_review (гроші за правильний день) + скасування зі створеного набору
+  return { meta: pr.meta, orders: pr.orders.concat(cr.orders.filter(o => !prSet.has(o.order_reference) && o.order_status !== 'finished')) };
 }
 
 function r2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
@@ -222,21 +239,20 @@ export default async function handler(req, res) {
       const q = String(req.query.trt);
       mode = (q === 'none' || q === 'created' || q === '') ? 'none' : (q === 'price_review' ? 'price_review' : 'merge');
     }
-    let meta, orders;
-    if (mode === 'none') {
-      ({ meta, orders } = await fetchAll(token, start_ts, end_ts, null));
-    } else if (mode === 'price_review') {
-      ({ meta, orders } = await fetchAll(token, start_ts, end_ts, 'price_review'));
-    } else {
-      const [cr, pr] = await Promise.all([
-        fetchAll(token, start_ts, end_ts, null),
-        fetchAll(token, start_ts, end_ts, 'price_review'),
-      ]);
-      const prSet = new Set(pr.orders.map(o => o.order_reference));
-      // беремо всі поїздки price_review (гроші за правильний день) + скасування зі створеного набору
-      orders = pr.orders.concat(cr.orders.filter(o => !prSet.has(o.order_reference) && o.order_status !== 'finished'));
-      meta = { company_id: pr.meta.company_id, company_name: pr.meta.company_name, total_orders: orders.length };
+    // Кожен парк тягнемо окремо: якщо один не відповів, другий усе одно показуємо.
+    const parks = {}; let meta = {}, orders = [];
+    for (const p of parksFor(req.query && req.query.park)) {
+      try {
+        const r = await fetchPark(p.id, token, start_ts, end_ts, mode);
+        parks[p.park] = { ok: true, company_id: p.id, company_name: r.meta.company_name || null, orders: r.orders.length };
+        if (!meta.company_id) meta = { company_id: r.meta.company_id, company_name: r.meta.company_name };
+        orders = orders.concat(r.orders.map(o => Object.assign({}, o, { _park: p.park })));
+      } catch (e) {
+        parks[p.park] = { ok: false, company_id: p.id, error: e.message };
+      }
     }
+    if (!Object.values(parks).some(x => x.ok)) throw new Error(Object.values(parks).map(x => x.error).join('; '));
+    meta.total_orders = orders.length;
 
     if (req.query && req.query.driver) {
       const q = String(req.query.driver).toLowerCase();
@@ -273,7 +289,7 @@ export default async function handler(req, res) {
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(200).send(JSON.stringify({
-      ok: true, date: dateStr, start_ts, end_ts,
+      ok: true, date: dateStr, start_ts, end_ts, parks,
       orders: { company_id: meta.company_id, company_name: meta.company_name,
         total_orders: meta.total_orders, fetched: orders.length, orders },
     }));

@@ -2116,6 +2116,23 @@ select:focus,textarea:focus{
   .hp-nav{grid-template-columns:1fr 1fr}
   .hp-sec{padding:15px 16px}
 }
+
+#parkBar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 16px}
+#parkBar.hide{display:none}
+.pb-seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.pb-seg button{border:0;background:transparent;padding:8px 15px;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;text-align:left;line-height:1.3}
+.pb-seg button+button{border-left:1px solid var(--line)}
+.pb-seg button span,.pb-seg button b{display:block;white-space:nowrap}
+.pb-seg button b{font-family:var(--mono);font-size:11.5px;font-weight:600;opacity:.75}
+.pb-seg button[aria-pressed=true]{background:var(--inkp);color:var(--inkp-fg)}
+.pb-seg button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.pb-note{font-size:12.5px;color:var(--muted);line-height:1.45;flex:1 1 220px}
+#parkBar.on .pb-note{color:var(--amber-tx);font-weight:600}
+.pb-note button{border:0;background:none;padding:0;margin-left:4px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.park-tag{display:inline-block;font-size:10.5px;font-weight:700;line-height:1;padding:3px 6px;border-radius:6px;background:var(--warn-bg);color:var(--amber-tx);vertical-align:middle;white-space:nowrap}
+.park-note{margin:12px 0;padding:11px 14px;border-radius:12px;background:var(--warn-bg);color:var(--amber-tx);font-size:13px;line-height:1.5}
+@media (max-width:600px){.pb-seg{display:flex;width:100%}.pb-seg button{flex:1;padding:9px 10px;font-size:12.5px}}
+@media print{#parkBar{display:none!important}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head><body>
 <script>try{var _th=localStorage.getItem("theme");if(_th)document.documentElement.setAttribute("data-theme",_th);}catch(e){}</script>
@@ -2131,7 +2148,7 @@ select:focus,textarea:focus{
 <button id="processBtn" class="processb" disabled>Порахувати день</button></div></div></div>
 <div id="app" class="hide">
 <div class="navrow"><div class="topnav" id="topnav"><div class="ncat" data-cat="today"><button type="button" class="ncat-h">🔴 Сьогодні <span class="ncat-caret">▾</span></button><div class="ncat-menu"><button data-v="morning" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="3" x2="12" y2="9"/><line x1="5.5" y1="11" x2="7" y2="9.5"/><line x1="18.5" y1="11" x2="17" y2="9.5"/><line x1="2" y1="14" x2="4" y2="14"/><line x1="20" y1="14" x2="22" y2="14"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span class="tl">Ранок</span></button><button data-v="overview" aria-pressed="true"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="20" x2="21" y2="20"/><rect x="5" y="11" width="3.2" height="8" rx="1"/><rect x="10.4" y="6" width="3.2" height="13" rx="1"/><rect x="15.8" y="13" width="3.2" height="6" rx="1"/></svg></span><span class="tl">Зведення</span></button><button data-v="status" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span><span class="tl">Статус</span></button><button data-v="standing" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9.5" y1="9" x2="9.5" y2="15"/><line x1="14.5" y1="9" x2="14.5" y2="15"/></svg></span><span class="tl">Стоять</span><span class="navbadge" id="standBadge" style="display:none"></span></button><button data-v="tracker" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.2-6.5-10a6.5 6.5 0 0 1 13 0c0 4.8-6.5 10-6.5 10z"/><circle cx="12" cy="11" r="2.4"/></svg></span><span class="tl">Трекер</span></button></div></div><div class="ncat" data-cat="analytics"><button type="button" class="ncat-h">📈 Аналітика <span class="ncat-caret">▾</span></button><div class="ncat-menu"><button data-v="week" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="3" x2="8" y2="6"/><line x1="16" y1="3" x2="16" y2="6"/><line x1="7" y1="13.5" x2="7.01" y2="13.5"/><line x1="11" y1="13.5" x2="11.01" y2="13.5"/><line x1="15" y1="13.5" x2="15.01" y2="13.5"/><line x1="7" y1="17" x2="7.01" y2="17"/><line x1="11" y1="17" x2="11.01" y2="17"/></svg></span><span class="tl">Тиждень</span></button><button data-v="history" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l3 2"/></svg></span><span class="tl">Історія</span></button><button data-v="drivers" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg></span><span class="tl">Водії</span></button><button data-v="compare" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="10"/><line x1="10" y1="20" x2="10" y2="4"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="20" y1="20" x2="20" y2="8"/></svg></span><span class="tl">Порівняння</span></button><button data-v="cars" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.6-4h10.8L19 11"/><rect x="3" y="11" width="18" height="6" rx="1.6"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg></span><span class="tl">Авто</span></button></div></div><div class="ncat" data-cat="money"><button type="button" class="ncat-h">💰 Гроші <span class="ncat-caret">▾</span></button><div class="ncat-menu"><button data-v="branding" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span><span class="tl">Брендування</span></button><button data-v="report" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></span><span class="tl">Звіт</span></button><button data-v="owner" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16M4 17l-1-9 5 3.5L12 6l4 5.5 5-3.5-1 9"/></svg></span><span class="tl">Власнику</span></button><button data-v="help" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></span><span class="tl">Довідка</span></button><button data-v="trent" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17V9l2-4h8l2 4v8M7 13h10"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></svg></span><span class="tl">Оренда · таксі</span></button><button data-v="rent" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l1.5-5h9L18 17"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M9 7h6M12 4v6"/></svg></span><span class="tl">Оренда</span></button></div></div><div class="ncat" data-cat="data"><button type="button" class="ncat-h">⚙️ Дані <span class="ncat-caret">▾</span></button><div class="ncat-menu"><button data-v="cabinet" aria-pressed="false"><span class="ti">👥</span><span>Кабінет водіїв</span></button><button data-v="coverage" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><line x1="12" y1="11" x2="12" y2="21"/></svg></span><span class="tl">Завантажено</span></button><button data-v="settings" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg></span><span class="tl">Налашт.</span></button></div></div></div><div id="dayPickWrap" style="position:relative;flex:1;min-width:130px;display:none"><button id="dayPickBtn" type="button" onclick="toggleDayCal(event)" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer">День</button><div id="dayCal" class="dcal-pop" style="display:none"></div></div><button id="logout" class="btnf" style="margin-left:auto">Вийти</button></div>
-<div id="morning" class="hide"><h1>🌅 <span class="accent">Ранок</span></h1><p class="sub">Хто ще не виїхав, хто катається без замовлень, і які авто не в ростері. Станом на останнє оновлення.</p><div id="mornBody"></div></div><div id="report" class="hide"><h1>📋 <span class="accent">Звіт</span> за день</h1><p class="sub">Натисни «Копіювати дані» під таблицею — рядки копіюються через Tab і лягають рівно по клітинках у твоїй щоденній таблиці. Копіюються заголовки + рядки даних.</p><div id="reportBody"></div></div><div id="compare" class="hide"></div>
+<div id="parkBar" class="hide"></div><div id="morning" class="hide"><h1>🌅 <span class="accent">Ранок</span></h1><p class="sub">Хто ще не виїхав, хто катається без замовлень, і які авто не в ростері. Станом на останнє оновлення.</p><div id="mornBody"></div></div><div id="report" class="hide"><h1>📋 <span class="accent">Звіт</span> за день</h1><p class="sub">Натисни «Копіювати дані» під таблицею — рядки копіюються через Tab і лягають рівно по клітинках у твоїй щоденній таблиці. Копіюються заголовки + рядки даних.</p><div id="reportBody"></div></div><div id="compare" class="hide"></div>
 <div id="week" class="hide"></div>
 <div id="overview">
   <div class="ovhead"><div class="ovhead-l"><p class="eyebrow">AVTO PARK Lviv · Golubkov</p><h1>День <span class="accent">водіїв</span></h1><p class="sub" id="sub"></p><button id="reload" class="btnf">↻ Завантажити / скинути файли</button></div><div id="standMini" class="ovhead-r"></div></div><div class="boltbar" id="boltbar"><span class="bb-ic">⚡</span><span class="bb-lbl">Наживо</span><input id="boltDate" type="date"><button id="allBtn" class="btnf bb-all">⚡ Оновити все</button><button id="boltBtn" class="btnf bb-go">↻ Оновити Bolt</button><button id="uklonBtn" class="btnf bb-go">↻ Оновити Uklon</button><button id="gpsBtn" class="btnf bb-go">🛰 Оновити GPS</button><span id="boltStat" class="bb-stat"></span></div><div class="daybar" id="daybar"></div><div class="kpis" id="kpis"></div><div id="fleetMini"></div><div id="dayDash"></div>
@@ -2642,6 +2659,21 @@ function payClass(s){s=(s||'').toLowerCase();if(s.indexOf('безготів')>=0
 function tier(c){c=(c||'').toLowerCase();if(c.indexOf('доставка')>=0||c.indexOf('send')>=0)return 'deliv';if(/comfort|комфорт|priority|women|pet|бізнес|business/.test(c))return 'premium';if(c.indexOf('економ')>=0||c.indexOf('эконом')>=0||c.indexOf('economy')>=0)return 'econ';return 'std';}
 function catLine(cats){cats=cats||{};var ks=Object.keys(cats).filter(function(k){return k&&k!=='\u2014';}).sort(function(a,b){return cats[b]-cats[a];});if(!ks.length)return '\u2014';return ks.map(function(k){return k+' <b>'+cats[k]+'</b>';}).join(' \u00b7 ');}
 
+/* Сирі дані дня лише одного парку. GPS: авто, що їздило тільки в орендному, у традиційному не показуємо */
+function parkParts(P,mode){
+  var isR=function(r){return r['Парк']==='rent';},want=function(r){return mode==='rent'?isR(r):!isR(r);};
+  var hist=P.bolt_hist||[],rent={},trad={};
+  hist.forEach(function(r){var pl=NPL(r['Номерний знак']);if(!pl)return;if(isR(r)){(rent[pl]=rent[pl]||{})[r['Водій']||'']=1;}else trad[pl]=1;});
+  var ukl=P.uklon_agg||[];
+  (P.uklon_trips||[]).forEach(function(r){var pl=NPL(r['Держ номер авто']);if(pl)trad[pl]=1;});
+  Object.keys(rent).forEach(function(pl){if(trad[pl])return;
+    var ds=Object.keys(rent[pl]).map(function(n){return rpt_toks(n);});
+    if(ukl.some(function(r){if(!(parseFloat(String(r['Кількість замовлень']||'0'))>0))return false;var t=rpt_toks(r['Водій']||'');return ds.some(function(x){return x.filter(function(w){return t.indexOf(w)>=0;}).length>=2;});}))trad[pl]=1;});
+  var gps=function(row){var m=NPL(plateFromGroup(row['Групування'])||'');return mode==='rent'?!!rent[m]:!(rent[m]&&!trad[m]);};
+  return {bolt_income:(P.bolt_income||[]).filter(want),bolt_hist:hist.filter(want),
+    uklon_agg:mode==='rent'?[]:ukl,uklon_trips:mode==='rent'?[]:(P.uklon_trips||[]),
+    wialon_trips_rows:(P.wialon_trips_rows||[]).filter(gps),wialon_stops_rows:(P.wialon_stops_rows||[]).filter(gps)};
+}
 function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?dayCut:300;
   // parts: {bolt_income:[], bolt_hist:[], uklon_agg:[], uklon_trips:[], wialon_trips_rows:[], wialon_stops_rows:[]}
   const D=new Map();const priceFare=new Array(24).fill(0),priceKm=new Array(24).fill(0);const dateCount={};
@@ -2659,13 +2691,18 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
   (parts.bolt_income||[]).forEach(r=>{const d=rec(r['Водій']);d.plats.add('Bolt');
     const k=Object.keys(r);const gk=k.find(x=>x.indexOf('Валовий дохід (всього)')===0),nk=k.find(x=>x.indexOf('Чистий дохід')===0&&x.indexOf('година')<0&&x.indexOf('год')<0),
       rk=k.find(x=>x.indexOf('Валовий дохід за годину')===0),tk=k.find(x=>x.indexOf('Чайові від пасажирів')===0);
-    d.b_gross=F(r[gk]);d.b_gross_fin=F(r['Валове виконаних|₴']||r[gk]);d.b_net=F(r['Чистий дохід|₴']||r[nk]);d.b_revph=F(r[rk]);d.b_tips=F(r[tk]);d.b_cash=F(r['Отримано готівкою|₴']||0);d.b_hasinc=true;});
+    /* Водій може мати поїздки у двох парках за один день: у межах парку рядок один, між парками — сума */
+    const _pk=r['Парк']==='rent'?'rent':'trad';d._bp=d._bp||{};
+    d._bp[_pk]={g:F(r[gk]),gf:F(r['Валове виконаних|₴']||r[gk]),n:F(r['Чистий дохід|₴']||r[nk]),t:F(r[tk]),c:F(r['Отримано готівкою|₴']||0)};
+    const _s=q=>{const a=d._bp.trad,b=d._bp.rent;return a&&b?Math.round((a[q]+b[q])*100)/100:(a||b)[q];};
+    d.b_gross=_s('g');d.b_gross_fin=_s('gf');d.b_net=_s('n');d.b_revph=F(r[rk]);d.b_tips=_s('t');d.b_cash=_s('c');d.b_hasinc=true;});
   (parts.bolt_hist||[]).forEach(r=>{const d=rec(r['Водій']);d.plats.add('Bolt');const s=r['Статус'];
     if(!d.plate&&r['Номерний знак'])d.plate=r['Номерний знак'];if(!d.car&&r['Модель авто'])d.car=r['Модель авто'];
     const dt=r['Дата'],t=dt&&dt.length>=16?dt.slice(11,16):null;const mn=t?tmin(t):null;if(dt&&dt.length>=10){const dd=dt.slice(0,10);dateCount[dd]=(dateCount[dd]||0)+1;}
     if(s==='Завершено'||s==='Водій відмінив'||s==='Водій не відповів')d.b_offer++;
     if(mn!=null)d.times.push(mn);
     const kk=Object.keys(r);const fk=kk.find(x=>x.indexOf('Ціна поїздки')===0);
+    if(r['Парк']==='rent'){d._rSeen=1;if(s==='Завершено'){d._rComp=(d._rComp||0)+1;d._rKm=(d._rKm||0)+F(r['Відстань|км']);}}else d._tSeen=1;
     if(s==='Завершено'){d.b_comp++;d.b_km=(d.b_km||0)+F(r['Відстань|км']);d.b_min+=F(r['Тривалість поїздки (мінімум)']);if(mn!=null)d.hourly[Math.floor(mn/60)]++;
       const ti=tier(r['Категорія']);d.tier[ti]++;var _cn=(r['Категорія']||'—').trim()||'—';d.cats[_cn]=(d.cats[_cn]||0)+1;
       const arr=r['Прибуття до місця посадки'];const am=arr&&arr.length>=5?tmin(arr.slice(-5)):null;
@@ -2787,6 +2824,11 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
       t_econ:d.tier.econ,t_std:d.tier.std,t_prem:d.tier.premium,t_deliv:d.tier.deliv,cats:d.cats,
       prem_share:((d.tier.econ+d.tier.std+d.tier.premium+d.tier.deliv)>0?Math.round(d.tier.premium/(d.tier.econ+d.tier.std+d.tier.premium+d.tier.deliv)*100):null),
       pickup_wait:(d.pwN?Math.round(d.pwSum/d.pwN*10)/10:null),deadhead_min:(d.dmN?Math.round(d.dmSum/d.dmN*10)/10:null),methods:d.meth};
+    /* Орендна частина Bolt (гроші йдуть напряму водію). Немає поля rp — водій лише традиційного парку. */
+    const _rb=(d._bp&&d._bp.rent)||null;
+    if(_rb||d._rSeen){const _z=_rb||{g:0,gf:0,n:0,t:0,c:0};
+      o.rp={gross:_z.g,gross_fin:_z.gf,net:_z.n,tips:_z.t,cash:_z.c,comp:d._rComp||0,km:Math.round((d._rKm||0)*100)/100};
+      o.park=(d._tSeen||(d._bp&&d._bp.trad)||(d.u_orders||0)>0||(d.u_net||0)>0)?'both':'rent';}
     drivers.push(o);
   }
   // medians
@@ -2872,7 +2914,7 @@ function mkMsg(o,M,dayq,gv){
 }
 
 
-window.PROC={parseCSV:parseCSV,detect:detect,buildData:buildData};
+window.PROC={parseCSV:parseCSV,detect:detect,buildData:buildData,parkParts:parkParts};
 })();
 let DATA=null,A,M,TARGET,NOW,HOURLY=300,TRIPGOAL=20,SHIFTEND=22*60;
 const gv=v=>v==null?"—":Math.round(v).toLocaleString("uk-UA");
@@ -3020,7 +3062,7 @@ var _rptHy={};
 /* Кеш перерахованих днів. Запис дійсний, лише поки DAYS[k] — той самий обʼєкт:
    після «Оновити все» чи підвантаження з хмари день стає новим обʼєктом,
    і звіт/тиждень перераховують його, а не показують стару копію. */
-function rptHy(k){ var d=(typeof DAYS!=='undefined')?DAYS[k]:null; if(!d)return null; var c=_rptHy[k]; if(c&&c.src===d)return c.H; var H=(d&&d._parts)?hydrate(d):d; _rptHy[k]={src:d,H:H}; return H; }
+function rptHy(k,mode){ mode=mode||parkMode(); var d=(typeof DAYS!=='undefined')?DAYS[k]:null; if(!d)return null; var ck=mode==='all'?k:(k+'|'+mode); var c=_rptHy[ck]; if(c&&c.src===d)return c.H; var H=parkView((d&&d._parts)?hydrate(d):d,mode); _rptHy[ck]={src:d,H:H}; return H; }
 function rptDates(){ return (typeof DAYS!=='undefined')?Object.keys(DAYS).sort():[]; }
 function rptLabel(k){ var d=(typeof DAYS!=='undefined')?DAYS[k]:null; return (d&&d.date_label)||k; }
 function rptGlobalFl(){ var m={}; rptDates().forEach(function(k){ var H=rptHy(k); if(!H||!H._parts)return; var src=[].concat(H._parts.bolt_income||[],H._parts.bolt_hist||[]); src.forEach(function(r){var v=r&&r['Водій'];if(v)m[rpt_toks(v).join('|')]=v;}); }); return m; }
@@ -3071,7 +3113,7 @@ function reportData(D){
   var uklon=A2.filter(function(o){return (o.u_orders||0)>0;}).map(function(o){
     return {name:rpt_name(o.name,fl,lf),ord:o.u_orders||0,razom:rpt_C(o.u_net||0),cash:(o.u_cash&&o.u_cash>0)?rpt_num(o.u_cash):'',km:rpt_C(o.u_km||0)};
   }).sort(function(a,b){return a.name.localeCompare(b.name,'uk');});
-  var gmap={},rows=(D._parts&&D._parts.wialon_trips_rows)||[];
+  var gmap={},_gp=D._vparts||D._parts,rows=(_gp&&_gp.wialon_trips_rows)||[];
   rows.forEach(function(r){var no=String(r['№']||'');if(no.indexOf('.')<0)return;var g=(r['Групування']||'').replace(/\s+/g,' ').trim();if(!g)return;
     var km=parseFloat(String(r['Пробіг']||'').replace(/[^\d.]/g,''))||0;var sp=parseInt(String(r['Макс. швидкість']||'').replace(/[^\d]/g,''))||0;var sec=rpt_hms2sec(r['Тривалість']);
     if(!gmap[g])gmap[g]={km:0,sp:0,sec:0};gmap[g].km+=km;if(sp>gmap[g].sp)gmap[g].sp=sp;gmap[g].sec+=sec;});
@@ -3203,10 +3245,15 @@ function reportRangeRender(out){
     +'<div class="rpt-sumgrid"><div><span>'+rpt_C(sumNet)+'</span>\u03a3 \u0434\u043e\u0445\u0456\u0434 (Bolt+Uklon), \u20b4</div><div><span>'+rpt_C(sumCash)+'</span>\u03a3 \u0433\u043e\u0442\u0456\u0432\u043a\u0430, \u20b4</div><div><span>'+rpt_C(sumKm)+'</span>\u03a3 \u043a\u043c</div><div><span>'+sumTrips+'</span>\u03a3 \u043f\u043e\u0457\u0437\u0434\u043e\u043a</div></div>'+aggHtml+perBreak+'</div>';
   var _ptok=sels.map(function(s){return rpt_toks(s.name).join('|');}).sort().join('+');
   var _pst=pctSettings()[_ptok]||{pct:'',base:'card'};
-  window._pctData={net:sumNet+sumPromo,cash:sumCash,token:_ptok,name:combName,bGross:(combT.bGrossFin!=null?combT.bGrossFin:combT.bGross)||0,bComp:combT.bComp||0,uOrd:combT.uOrd||0};
+  /* Орендні гроші водій уже отримав від Bolt напряму — у розрахунок виплати від парку вони не йдуть */
+  var _rn={net:0,cash:0,gross:0,comp:0};
+  sels.forEach(function(s){rptDates().forEach(function(k){if((rptFrom&&k<rptFrom)||(rptTo&&k>rptTo))return;var Hk=rptHy(k);((Hk&&Hk.drivers)||[]).forEach(function(o){if(o.rp&&rpt_toks(o.name).join('|')===s.key){_rn.net+=o.rp.net;_rn.cash+=o.rp.cash;_rn.gross+=o.rp.gross;_rn.comp+=o.rp.comp;}});});});
+  var _payNet=sumNet-_rn.net,_payCash=sumCash-_rn.cash;
+  var _rnNote=(_rn.net>0||_rn.comp>0)?'<div class="park-note">З орендного парку: <b>'+rpt_C(_rn.net)+' \u20b4</b>. Водій отримав їх від Bolt напряму, тому в розрахунок виплати нижче вони не входять.</div>':'';
+  window._pctData={net:_payNet+sumPromo,cash:_payCash,token:_ptok,name:combName,bGross:((combT.bGrossFin!=null?combT.bGrossFin:combT.bGross)||0)-_rn.gross,bComp:(combT.bComp||0)-_rn.comp,uOrd:combT.uOrd||0};
   window._pctBase=_pst.base||'card';
   var H=['Дата','Bolt поїздки','Bolt чистий|\u20b4','Bolt готівка|\u20b4','Bolt км','Uklon замов.','Uklon разом|\u20b4','Uklon готівка|\u20b4','Uklon км'];
-  var html=checks+head+pctPanelHtml(sumNet+sumPromo,sumCash,_pst);
+  var html=checks+head+_rnNote+pctPanelHtml(_payNet+sumPromo,_payCash,_pst);
   var copyJobs=[];
   perData.forEach(function(p,idx){
     var Ti=p.T;var dataRows=p.rows.map(function(r){return [rptLabel(r.date),r.bComp||'',r.hasB?rpt_C(r.bNet):'',r.hasB?rpt_C(r.bCash):'',r.bKm?rpt_C(r.bKm):'',r.uOrd||'',r.uOrd?rpt_C(r.uNet):'',(r.uCash>0)?rpt_num(r.uCash):'',r.uKm?rpt_C(r.uKm):''];});
@@ -3461,9 +3508,9 @@ function weekAgg(mon,all){var keys=weekKeys(mon);var present=keys.filter(functio
  keys.forEach(function(k){if(!(DAYS&&DAYS[k]))return;var H=(typeof rptHy==='function')?rptHy(k):DAYS[k];var drv=(H&&H.drivers)||[];var dayAgg={};
   drv.forEach(function(o){if(!(((all)||isTaxi(o))&&!isHiddenOn(o.name,k)))return;if(!((o.net||0)>0||(o.orders||0)>0||(o.online||0)>0))return;
    var nk=rpt_toks(o.name).join('|');var d=dayAgg[nk]||(dayAgg[nk]={name:o.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,plan:0,bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
-   d.net+=o.net||0;d.gross+=o.gross||0;d.orders+=o.orders||0;d.online+=o.online||0;d.idle+=o.idle||0;d.cash+=(o.b_cash||0)+(o.u_cash||0);d.km+=(o.b_km||0)+(o.u_km||0);d.bGross+=o.b_gross||0;d.bGrossFin+=(o.b_gross_fin!=null?o.b_gross_fin:(o.b_gross||0));d.bComp+=o.b_comp||0;d.uOrd+=o.u_orders||0;d.plan+=planOf(o);d.kmTotal+=o.km_total||0;d.gpsKm+=o.gps_km||0;if(o.plate_norm)d.plate_norm=o.plate_norm;});
+   d.net+=o.net||0;d.gross+=o.gross||0;d.orders+=o.orders||0;d.online+=o.online||0;d.idle+=o.idle||0;d.cash+=(o.b_cash||0)+(o.u_cash||0);d.km+=(o.b_km||0)+(o.u_km||0);var _rp=o.rp||null;if(_rp){d.rNet=(d.rNet||0)+_rp.net;d.rCash=(d.rCash||0)+_rp.cash;}d.bGross+=(o.b_gross||0)-(_rp?_rp.gross:0);d.bGrossFin+=(o.b_gross_fin!=null?o.b_gross_fin:(o.b_gross||0))-(_rp?_rp.gross:0);d.bComp+=(o.b_comp||0)-(_rp?_rp.comp:0);if(!_rp||o.park==='both')d.trad=1;d.uOrd+=o.u_orders||0;d.plan+=planOf(o);d.kmTotal+=o.km_total||0;d.gpsKm+=o.gps_km||0;if(o.plate_norm)d.plate_norm=o.plate_norm;});
   Object.keys(dayAgg).forEach(function(nk){var d=dayAgg[nk];var m=map[nk]||(map[nk]={name:d.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,days:0,done:0,planSum:0,perDay:{},bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
-   m.net+=d.net;m.gross+=d.gross;m.orders+=d.orders;m.online+=d.online;m.idle+=d.idle;m.cash+=d.cash;m.km+=d.km;m.bGross+=d.bGross;m.bGrossFin+=d.bGrossFin;m.bComp+=d.bComp;m.uOrd+=d.uOrd;m.kmTotal+=d.kmTotal;m.gpsKm+=d.gpsKm;if(d.plate_norm)m.plate_norm=d.plate_norm;
+   m.net+=d.net;m.gross+=d.gross;m.orders+=d.orders;m.online+=d.online;m.idle+=d.idle;m.cash+=d.cash;m.km+=d.km;m.bGross+=d.bGross;m.bGrossFin+=d.bGrossFin;m.bComp+=d.bComp;m.uOrd+=d.uOrd;m.kmTotal+=d.kmTotal;m.gpsKm+=d.gpsKm;m.rNet=(m.rNet||0)+(d.rNet||0);m.rCash=(m.rCash||0)+(d.rCash||0);if(d.trad)m.trad=1;if(d.plate_norm)m.plate_norm=d.plate_norm;
    m.days++;m.planSum+=d.plan;var dn=d.plan>0?(d.net>=d.plan):false;if(dn)m.done++;m.perDay[k]={net:d.net,done:dn};});});
  var list=Object.keys(map).map(function(n){var m=map[n];m.pace=m.online>0?Math.round(m.net/m.online):null;m.pct=m.planSum>0?Math.round(m.net/m.planSum*100):null;return m;}).sort(function(a,b){return b.net-a.net;});
  return {keys:keys,present:present,list:list};}
@@ -3581,7 +3628,7 @@ async function publishWeekCore(mon){
     var acc={},unm={},keys=weekKeys(mon);
     keys.forEach(function(k){
       if(!DAYS||!DAYS[k])return;
-      var H=(typeof rptHy==='function')?rptHy(k):DAYS[k];var drv=(H&&H.drivers)||[];
+      var H=rptHy(k,'trad');var drv=(H&&H.drivers)||[];   /* водіям публікуємо лише традиційний парк: орендні гроші вони отримують від Bolt напряму */
       drv.forEach(function(o){
         if(!o||!o.name)return;
         if(!isTaxi(o)||isHiddenOn(o.name,k))return;
@@ -3615,7 +3662,7 @@ async function publishWeekCore(mon){
         var lastOn={};
         keys.forEach(function(k){
           if(!DAYS||!DAYS[k])return;
-          var H2=(typeof rptHy==='function')?rptHy(k):DAYS[k];
+          var H2=rptHy(k,'trad');
           ((H2&&H2.drivers)||[]).forEach(function(o){
             if(!o||!o.name||!o.plate_norm)return;
             if(!((+o.b_net||0)+(+o.u_net||0)>0||(o.orders||0)>0))return;
@@ -3688,15 +3735,18 @@ function renderWeek(){var el=document.getElementById('week');if(!el)return;
  var T=A.list.reduce(function(a,m){a.net+=m.net;a.gross+=m.gross;a.orders+=m.orders;a.online+=m.online;return a;},{net:0,gross:0,orders:0,online:0});
  function strip(m){return '<div class="wk-strip">'+A.keys.map(function(k,i){var pd=m.perDay[k];var cls=pd?(pd.done?'d':'u'):'n';var ti=DL[i]+' '+_wkLab(k)+(pd?(': '+Math.round(pd.net)+' \u20b4'):' \u2014');return '<span class="wk-cell '+cls+'" title="'+ti+'">'+DL[i].slice(0,1)+'</span>';}).join('')+'</div>';}
  var TT={net:0,cash:0,card:0,brand:0,cardBrand:0,bord:0,promo:0,kmP:0,kmG:0,orders:0,online:0};
+ var _tradNames=null;if(parkMode()==='rent'){_tradNames={};A.keys.forEach(function(k){var Ht=rptHy(k,'trad');((Ht&&Ht.drivers)||[]).forEach(function(o){if((o.net||0)>0||(o.orders||0)>0)_tradNames[rpt_toks(o.name).join('|')]=1;});});}
  var rows=A.list.map(function(m){var tok=rpt_toks(m.name).join('|');var bv=weekBrandVal(m);var brand=bv<0?0:bv;var bord=bordurGet(tok);var _wkP=wkPromoGet(tok);var _dsum=(typeof wkDailyPromoSum==='function')?wkDailyPromoSum(tok):0;
   /* Промо з денних звітів входить у тижневу касу АВТОМАТИЧНО.
      Ручне тижневе поле, якщо заповнене, ПЕРЕКРИВАЄ суму денних — щоб можна було
      виправити, коли Bolt порахував інакше. Подвійного обліку немає: або одне, або друге. */
   var promo=_wkP>0?_wkP:_dsum;var _auto=(_wkP<=0&&_dsum>0);
+  /* Бордюр, промо й брендування водія, що є в обох парках, рахуємо в традиційному — щоб не задвоїти */
+  if(parkMode()==='rent'&&_tradNames&&_tradNames[tok]){bord=0;promo=0;brand=0;}
   var netD=(m.net||0)+bord+promo;var cashD=(m.cash||0)+bord;var card=netD-cashD;var cardBrand=card+brand;
   TT.net+=netD;TT.cash+=cashD;TT.card+=card;TT.brand+=brand;TT.cardBrand+=cardBrand;TT.bord+=bord;TT.promo+=promo;TT.kmP+=m.kmTotal||0;TT.kmG+=m.gpsKm||0;TT.orders+=m.orders||0;TT.online+=m.online||0;
   var brandCell=bv<0?'<span class="wk-brand off">\u2014</span>':(bv>0?'<span class="wk-brand">'+Math.round(bv)+'\u20b4</span>':'0');
-  return '<tr class="wk-row" data-n="'+encodeURIComponent(m.name)+'" onclick="openWeekDriver(this.dataset.n)"><td><div class="wk-nm">'+rpt_esc(nameFor(m.name))+' \u203a</div>'+strip(m)+'</td>'
+  return '<tr class="wk-row" data-n="'+encodeURIComponent(m.name)+'" onclick="openWeekDriver(this.dataset.n)"><td><div class="wk-nm">'+rpt_esc(nameFor(m.name))+' \u203a'+parkTag(m.rNet>0?(m.trad?'both':'rent'):'',m.rNet)+'</div>'+strip(m)+'</td>'
    +'<td class="r"><b'+((bord>0||promo>0)?' title="'+(bord>0?'бордюр '+gv(bord)+' \u20b4':'')+((bord>0&&promo>0)?', ':'')+(promo>0?('промо '+gv(promo)+' \u20b4'+(_auto?' (з денних звітів)':' (вписано вручну)')):'')+'"':'')+'>'+gv(netD)+'</b>'+((bord>0||promo>0)?'<span style="font-size:10px;color:var(--muted)"> +'+((bord>0?'\u0431':'')+(promo>0?'\u043f':''))+'</span>':'')+'</td><td class="r">'+m.done+'/'+m.days+'</td><td class="r">'+(m.pct==null?'\u2014':m.pct+'%')+'</td>'
    +'<td class="r">'+(m.pace==null?'\u2014':m.pace)+'</td><td class="r">'+m.orders+'</td><td class="r">'+H(m.online)+'</td><td class="r">'+gv(cashD)+'</td>'
    +'<td class="r"><input type="text" value="'+(bord||'')+'" placeholder="0" onclick="event.stopPropagation()" onchange="setBordur(&quot;'+encodeURIComponent(tok)+'&quot;,this.value)" style="width:60px;text-align:right;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:12.5px"></td>'
@@ -3757,7 +3807,7 @@ function renderWeekDriver(name){var el=document.getElementById('week');if(!el)re
  try{window.scrollTo(0,0);}catch(e){}}
 
 window.addEventListener('message',function(e){if(e.data&&e.data.cabinetExit&&e.origin===location.origin){try{showView('overview');window.scrollTo(0,0);}catch(x){}}});
-function showView(v){view=v;try{localStorage.setItem('lastView',v);}catch(e){}document.getElementById('overview').classList.toggle('hide',v!=='overview');document.getElementById('owner').classList.toggle('hide',v!=='owner');document.getElementById('cars').classList.toggle('hide',v!=='cars');document.getElementById('settings').classList.toggle('hide',v!=='settings');document.getElementById('morning').classList.toggle('hide',v!=='morning');document.getElementById('drivers').classList.toggle('hide',v!=='drivers');document.getElementById('report').classList.toggle('hide',v!=='report');document.getElementById('week').classList.toggle('hide',v!=='week');document.getElementById('standing').classList.toggle('hide',v!=='standing');document.getElementById('history').classList.toggle('hide',v!=='history');document.getElementById('branding').classList.toggle('hide',v!=='branding');document.getElementById('coverage').classList.toggle('hide',v!=='coverage');document.getElementById('status').classList.toggle('hide',v!=='status');document.getElementById('tracker').classList.toggle('hide',v!=='tracker');var _rv=document.getElementById('rent');if(_rv)_rv.classList.toggle('hide',v!=='rent');var _tv=document.getElementById('trent');if(_tv)_tv.classList.toggle('hide',v!=='trent');var _hv=document.getElementById('help');if(_hv)_hv.classList.toggle('hide',v!=='help');var _dv=document.getElementById('dyn');if(_dv)_dv.classList.toggle('hide',v!=='dyn');var _cv=document.getElementById('cabinet');if(_cv)_cv.classList.toggle('hide',v!=='cabinet');if(v==='cabinet'){var _cf=document.getElementById('cabFrame');if(_cf&&!_cf.getAttribute('src'))_cf.setAttribute('src','/driver.html');try{var _t=new Date(),_p=new Date(_t.getTime()-7*864e5),_f=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};autoPublish(_f(_t));autoPublish(_f(_p));}catch(e){}}if(v!=='status'&&window._statusTimer){clearTimeout(window._statusTimer);window._statusTimer=null;}document.getElementById('detail').classList.add('hide');if(v==='rent'&&typeof renderRent==='function')renderRent();if(v==='trent'&&typeof renderTaxiRent==='function')renderTaxiRent();if(v==='help'&&typeof renderHelp==='function')renderHelp();if(v==='dyn'&&typeof renderDyn==='function')renderDyn();if(v==='cars')renderCars();if(v==='settings'){renderSettings();renderDriverNames();}if(v==='morning')renderMorning();if(v==='drivers')renderDrivers();if(v==='report')renderReport();if(v==='week')renderWeek();if(v==='standing')renderStanding();if(v==='history')renderHistory();if(v==='branding')renderBranding();if(v==='coverage')renderCoverage();if(v==='status')renderStatus();if(v==='tracker')renderTracker();if(v==='overview')renderStandingMini();(function(){var _nav=document.getElementById('topnav');if(!_nav)return;[..._nav.querySelectorAll('button[data-v]')].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));[..._nav.querySelectorAll('.ncat')].forEach(function(c){var has=[...c.querySelectorAll('button[data-v]')].some(b=>b.dataset.v===v);c.classList.toggle('active',has);c.classList.remove('open');});})();if(v==='owner')renderOwner();window.scrollTo(0,0);}
+function showView(v){view=v;setTimeout(renderParkBar,0);try{localStorage.setItem('lastView',v);}catch(e){}document.getElementById('overview').classList.toggle('hide',v!=='overview');document.getElementById('owner').classList.toggle('hide',v!=='owner');document.getElementById('cars').classList.toggle('hide',v!=='cars');document.getElementById('settings').classList.toggle('hide',v!=='settings');document.getElementById('morning').classList.toggle('hide',v!=='morning');document.getElementById('drivers').classList.toggle('hide',v!=='drivers');document.getElementById('report').classList.toggle('hide',v!=='report');document.getElementById('week').classList.toggle('hide',v!=='week');document.getElementById('standing').classList.toggle('hide',v!=='standing');document.getElementById('history').classList.toggle('hide',v!=='history');document.getElementById('branding').classList.toggle('hide',v!=='branding');document.getElementById('coverage').classList.toggle('hide',v!=='coverage');document.getElementById('status').classList.toggle('hide',v!=='status');document.getElementById('tracker').classList.toggle('hide',v!=='tracker');var _rv=document.getElementById('rent');if(_rv)_rv.classList.toggle('hide',v!=='rent');var _tv=document.getElementById('trent');if(_tv)_tv.classList.toggle('hide',v!=='trent');var _hv=document.getElementById('help');if(_hv)_hv.classList.toggle('hide',v!=='help');var _dv=document.getElementById('dyn');if(_dv)_dv.classList.toggle('hide',v!=='dyn');var _cv=document.getElementById('cabinet');if(_cv)_cv.classList.toggle('hide',v!=='cabinet');if(v==='cabinet'){var _cf=document.getElementById('cabFrame');if(_cf&&!_cf.getAttribute('src'))_cf.setAttribute('src','/driver.html');try{var _t=new Date(),_p=new Date(_t.getTime()-7*864e5),_f=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};autoPublish(_f(_t));autoPublish(_f(_p));}catch(e){}}if(v!=='status'&&window._statusTimer){clearTimeout(window._statusTimer);window._statusTimer=null;}document.getElementById('detail').classList.add('hide');if(v==='rent'&&typeof renderRent==='function')renderRent();if(v==='trent'&&typeof renderTaxiRent==='function')renderTaxiRent();if(v==='help'&&typeof renderHelp==='function')renderHelp();if(v==='dyn'&&typeof renderDyn==='function')renderDyn();if(v==='cars')renderCars();if(v==='settings'){renderSettings();renderDriverNames();}if(v==='morning')renderMorning();if(v==='drivers')renderDrivers();if(v==='report')renderReport();if(v==='week')renderWeek();if(v==='standing')renderStanding();if(v==='history')renderHistory();if(v==='branding')renderBranding();if(v==='coverage')renderCoverage();if(v==='status')renderStatus();if(v==='tracker')renderTracker();if(v==='overview')renderStandingMini();(function(){var _nav=document.getElementById('topnav');if(!_nav)return;[..._nav.querySelectorAll('button[data-v]')].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));[..._nav.querySelectorAll('.ncat')].forEach(function(c){var has=[...c.querySelectorAll('button[data-v]')].some(b=>b.dataset.v===v);c.classList.toggle('active',has);c.classList.remove('open');});})();if(v==='owner')renderOwner();window.scrollTo(0,0);}
 function daybar(){const S=shown();const pv=S.map(o=>o.pace_net).filter(x=>x!=null).sort((a,b)=>a-b);const np=pv.length?Math.round(pv[Math.floor(pv.length/2)]):null;const ok=np!=null&&np>=HOURLY;const col=np==null?'var(--amber)':(ok?'var(--good)':'var(--bad)');
 document.getElementById('daybar').innerHTML=`<span class="dot" style="background:${col}"></span><div>Середній темп по парку — <b>${np==null?'—':np+' ₴/год чистими'}</b> (норма ${HOURLY} ₴/год). `+(ok?'Парк тримає норму — гарний день, тисніть.':'Темп нижче норми — варто підганяти водіїв.')+`</div>`;}
 /* ===== ЧИ ПРАЦЮВАВ ВОДІЙ У ЦЕЙ ДЕНЬ =====
@@ -3938,7 +3988,7 @@ function row(o){const p=plan(o);
 const eta=planEta(o);const okp=eta>=0&&eta<=SHIFTEND;const mark=p.done?'':(okp?'<span style="color:var(--good)">▲ </span>':'<span style="color:var(--bad)">▼ </span>');const phint=p.done?`<span class="phint done">✓ план виконано</span>`:`<span class="phint">${mark}ще <b>${gv(p.rem)} ₴</b> · закриє ~<b style="color:${okp?'var(--good)':'var(--bad)'}">${eta>=0?clock(eta):'—'}</b></span>`;
 return `<button class="rowc ${statusOf(o)}" data-i="${o._i}">
 <div><span class="pill ${statusOf(o)}">${STt[statusOf(o)]} · ${Math.round((o.net||0)/planOf(o)*100)}%</span></div>
-<div class="who"><div class="nm">${rpt_esc(nameFor(o.name))}</div><div class="det">${[o.car,o.plate,o.plats.join(' + ')].filter(Boolean).join(' · ')}${nightTail(o).n>0?' · 🌙 нічна':''}${o.unacc_km>=8?` · <span class="gpsflag">⚑ ${H(o.unacc_km)} км поза агрег.</span>`:''}</div></div>
+<div class="who"><div class="nm">${rpt_esc(nameFor(o.name))}${parkTag(o.park,o.rp&&o.rp.net)}</div><div class="det">${[o.car,o.plate,o.plats.join(' + ')].filter(Boolean).join(' · ')}${nightTail(o).n>0?' · 🌙 нічна':''}${o.unacc_km>=8?` · <span class="gpsflag">⚑ ${H(o.unacc_km)} км поза агрег.</span>`:''}</div></div>
 <div class="start"><div class="t">${stDisp(o)}</div><div class="l">старт${o.end?` · до ${o.end}`:''}</div>${o.online!=null?`<div class="span">${H(o.online)} год · ${H(o.idle)} простій</div>`:''}</div>
 <div class="plan"><div class="pnet">${gv(p.net)} <b>/ ${gv(planOf(o))} ₴ чист.</b></div><div class="pbar"><i class="${p.done?'done':''}" style="width:${Math.min(100,p.pct*100)}%"></i></div>${phint}</div>
 <div class="money"><div class="g">${gv(o.net)} ₴</div><div class="s">валове ${gv(o.gross)} ₴${o.pace_net==null?'':' · '+Math.round(o.pace_net)+' ₴/год'}${o.orders?' · '+o.orders+'/'+TRIPGOAL+' п.':''}</div></div>
@@ -4096,7 +4146,7 @@ function cleanDays(){
   if(bad.length){try{saveDays();}catch(e){}}
   return bad;
 }
-function registerDay(d){if(d&&d.date){d._ts=Date.now();DAYS[d.date]=d;saveDays();if(typeof cloudSaveDay==='function')cloudSaveDay(d);}}
+function registerDay(d){if(d&&d._parkView){console.error('registerDay: відфільтрований день не зберігаємо');return;}if(d&&d.date){d._ts=Date.now();DAYS[d.date]=d;saveDays();if(typeof cloudSaveDay==='function')cloudSaveDay(d);}}
 function _dayLabel(k){var MON=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];var p=String(k).split('-');if(p.length<3)return k;return (+p[2])+' '+(MON[(+p[1])-1]||'')+' '+p[0];}
 function fillDaySel(){var wrap=document.getElementById('dayPickWrap');var btn=document.getElementById('dayPickBtn');if(!wrap||!btn)return;var ks=Object.keys(DAYS||{}).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);});wrap.style.display=(ks.length>1)?'':'none';var cur=(DATA&&DATA.date)||ks.sort().reverse()[0]||'';btn.innerHTML='<span style="display:inline-flex;align-items:center;gap:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><svg viewBox="0 0 24 24" width="15" height="15" style="flex:none" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="3" x2="8" y2="6"/><line x1="16" y1="3" x2="16" y2="6"/></svg>'+(cur?_dayLabel(cur):'День')+'</span><span style="opacity:.5;flex:none">▾</span>';var cal=document.getElementById('dayCal');if(cal&&cal.style.display!=='none')renderDayCal();if(!window._dayCalWired){document.addEventListener('click',function(ev){var w=document.getElementById('dayPickWrap');var c=document.getElementById('dayCal');if(!w||!c||c.style.display==='none')return;if(!w.contains(ev.target))c.style.display='none';});window._dayCalWired=true;}}
 function toggleDayCal(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var cal=document.getElementById('dayCal');if(!cal)return;if(cal.style.display==='none'){window._calYM=((DATA&&DATA.date)||Object.keys(DAYS||{}).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);}).sort().reverse()[0]||'').slice(0,7);renderDayCal();cal.style.display='';}else{cal.style.display='none';}}
@@ -4108,8 +4158,67 @@ function renderDayCal(){var cal=document.getElementById('dayCal');if(!cal)return
   var has={};Object.keys(DAYS||{}).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k))has[k]=1;});
   try{(CLOUD_DAY_KEYS||[]).forEach(function(k){has[k]=1;});}catch(e){}var cur=(DATA&&DATA.date)||'';var first=new Date(Date.UTC(y,m-1,1));var startWd=(first.getUTCDay()+6)%7;var dim=new Date(Date.UTC(y,m,0)).getUTCDate();var DL=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];var head='<div class="dcal-h"><button type="button" class="dcal-nav" onclick="dayCalStep(-1,event)">\u2039</button><b class="dcal-t">'+MONF[m-1]+' '+y+'</b><button type="button" class="dcal-nav" onclick="dayCalStep(1,event)">\u203a</button></div>';var wd='<div class="dcal-wd">'+DL.map(function(d){return '<div>'+d+'</div>';}).join('')+'</div>';var cells='';for(var i=0;i<startWd;i++)cells+='<div></div>';for(var day=1;day<=dim;day++){var k=y+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0');var h=!!has[k];var sel=(k===cur);var cl='dcal-c '+(sel?'sel':(h?'has':'off'));if(h||sel){cells+='<div role="button" class="'+cl+'" onclick="pickDay(&quot;'+k+'&quot;,event)">'+day+'</div>';}else{cells+='<div class="'+cl+'">'+day+'</div>';}}var grid='<div class="dcal-g">'+cells+'</div>';var hint='<div class="dcal-hint">Зелені дні \u2014 є дані. Стрілками \u2039 \u203a \u2014 інші місяці.</div>';cal.innerHTML='<div class="dcal">'+head+wd+grid+hint+'</div>';}
 function dayCutMin(){return Math.round((typeof DAYSTART!=='undefined'&&DAYSTART!=null?DAYSTART:5)*60);}
+/* ===== ДВА ПАРКИ BOLT =====
+   trad — традиційний: гроші йдуть парку. rent — орендний: гроші йдуть напряму водіям.
+   У сирих рядках Bolt орендний парк позначено полем «Парк»='rent'; рядки без позначки — традиційний.
+   Uklon поки весь у традиційному. DAYS завжди містить ПОВНИЙ день; фільтр — лише вигляд і ніколи не зберігається.
+   Після перезавантаження сторінки завжди «Усі», щоб випадково не скопіювати в таблицю частину даних. */
+var PARK_NAMES={all:'Усі',trad:'Традиційний',rent:'Орендний'};
+function parkMode(){return window._park||'all';}
+function parkTag(p,net){if(p!=='rent'&&p!=='both')return '';var t=p==='both'&&net>0?(' title="З орендного парку: '+Math.round(net).toLocaleString('uk-UA')+' \u20b4"'):'';return ' <span class="park-tag"'+t+'>'+(p==='both'?'є оренда':'оренда')+'</span>';}
+/* полегшений день (сирі дані лише в хмарі): рахуємо з готових чисел */
+function parkLight(d,mode){
+  var out=[];(d.drivers||[]).forEach(function(o){
+    var rp=o.rp;if(mode==='trad'&&!rp){out.push(o);return;}
+    if(mode==='rent'?!rp:o.park==='rent')return;
+    var x=Object.assign({},o),R=mode==='rent',f=function(all,part){var v=R?(part||0):Math.round(((all||0)-(part||0))*100)/100;return v||null;};
+    x.b_gross=f(o.b_gross,rp.gross);x.b_net=f(o.b_net,rp.net);x.b_cash=f(o.b_cash,rp.cash);x.b_km=f(o.b_km,rp.km);x.b_comp=R?rp.comp:(o.b_comp||0)-rp.comp;x.tips=f(o.tips,rp.tips);
+    if(R){x.u_gross=x.u_net=x.u_orders=x.u_cash=x.u_km=null;x.trips=(o.trips||[]).filter(function(t){return t.plat==='Bolt';});}
+    x.gross=((x.b_gross||0)+(x.u_gross||0))||null;x.net=((x.b_net||0)+(x.u_net||0))||null;x.orders=((x.b_comp||0)+(x.u_orders||0))||null;x.km_total=((x.b_km||0)+(x.u_km||0))||null;
+    x.pace_net=(x.net&&x.online)?Math.round(x.net/x.online*10)/10:null;x.revph=(x.gross&&x.online)?x.gross/x.online:null;
+    if(R)x.park='rent';else{delete x.park;delete x.rp;}
+    out.push(x);});
+  return Object.assign({},d,{drivers:out,_parkView:mode});
+}
+function parkView(D,mode){
+  mode=mode||parkMode();if(!D||mode==='all'||D._parkView)return D;
+  if(!D._parts)return parkLight(D,mode);
+  try{
+    var P=PROC.parkParts(D._parts,mode),V=PROC.buildData(P,dayCutMin());
+    V._parts=D._parts;V._vparts=P;V._parkView=mode;V._ts=D._ts;V.date=D.date;V.date_label=D.date_label;V.now_min=D.now_min;V.window=D.window;V.dayq=D.dayq;
+    if(D.demand!==undefined)V.demand=D.demand;
+    return V;
+  }catch(e){console.error('parkView',e);return parkLight(D,mode);}
+}
+function setPark(m){
+  window._park=(m==='trad'||m==='rent')?m:'all';
+  var v=view;try{v=localStorage.getItem('lastView')||view;}catch(e){}
+  var y=window.scrollY;
+  if(DATA&&DATA.date&&DAYS[DATA.date]){DATA=parkView(hydrate(DAYS[DATA.date]));boot();showView(v);try{window.scrollTo(0,y);}catch(e){}}
+  renderParkBar();
+}
+var PARK_VIEWS=['overview','drivers','cars','week','report','compare','status','dyn','owner','morning','standing','tracker'];
+function renderParkBar(){
+  var el=document.getElementById('parkBar');if(!el)return;
+  if(PARK_VIEWS.indexOf(view)<0||!DATA){el.classList.add('hide');return;}
+  var m=parkMode(),all=0,rent=0,nR=0,lab='',ok=false;
+  try{
+    if(view==='week'&&weekMon){
+      weekKeys(weekMon).forEach(function(k){var H=rptHy(k,'all');((H&&H.drivers)||[]).forEach(function(o){if(!isTaxi(o)||isHiddenOn(o.name,k))return;all+=o.net||0;rent+=(o.rp&&o.rp.net)||0;});});
+      lab='тиждень з '+_wkLab(weekMon);ok=true;
+    }else if(['overview','drivers','owner','cars','morning'].indexOf(view)>=0){
+      var H=rptHy(DATA.date,'all');((H&&H.drivers)||[]).forEach(function(o){if(!inScope(o)||isHidden(o.name)||!workedToday(o))return;all+=o.net||0;if(o.rp){rent+=o.rp.net;nR++;}});
+      lab=DATA.date_label||'';ok=true;
+    }
+  }catch(e){console.error('parkBar',e);ok=false;}
+  var sum={all:all,trad:all-rent,rent:rent};
+  el.innerHTML='<div class="pb-seg" role="group" aria-label="Парк">'+['all','trad','rent'].map(function(k){return '<button type="button" data-p="'+k+'" aria-pressed="'+(k===m)+'" onclick="setPark(this.dataset.p)"><span>'+PARK_NAMES[k]+'</span>'+(ok?'<b>'+Math.round(sum[k]).toLocaleString('uk-UA')+' \u20b4</b>':'')+'</button>';}).join('')+'</div>'
+    +'<div class="pb-note">'+(m==='all'?(ok?'Чистими, '+lab+'. Гроші орендного парку отримують водії, а не каса парку.':'Дані обох парків разом.')
+      :(m==='rent'?'Показано лише орендний парк (Bolt). Ці гроші отримують водії.':'Показано лише традиційний парк: Bolt і весь Uklon.')+' <button type="button" onclick="setPark(&quot;all&quot;)">Показати все</button>')+'</div>';
+  el.classList.toggle('on',m!=='all');el.classList.remove('hide');
+}
 function hydrate(day){if(!day||!day._parts||typeof PROC==='undefined'||!PROC.buildData)return day;try{var D=PROC.buildData(day._parts,dayCutMin());D._parts=day._parts;D.date=day.date||D.date;D.date_label=day.date_label||D.date_label;D.window=buildWin(D.date,D.now_min);if(D.demand===undefined&&day.demand!==undefined)D.demand=day.demand;return D;}catch(e){console.error('hydrate',e);return day;}}
-function setDay(date){if(DAYS[date]){DATA=hydrate(DAYS[date]);boot();if(!DAYS[date]._parts&&typeof ensureParts==='function'){ensureParts(date).then(function(d){if(d&&d._parts&&DATA&&DATA.date===date){DATA=hydrate(d);boot();}}).catch(function(){});}}}const rank={nowork:0,low:1,behind:2,ontrack:3,done:4};
+function setDay(date){if(DAYS[date]){DATA=parkView(hydrate(DAYS[date]));boot();if(!DAYS[date]._parts&&typeof ensureParts==='function'){ensureParts(date).then(function(d){if(d&&d._parts&&DATA&&DATA.date===date){DATA=parkView(hydrate(d));boot();}}).catch(function(){});}}}const rank={nowork:0,low:1,behind:2,ontrack:3,done:4};
 function renderList(){if(typeof A==='undefined'||!Array.isArray(A)){var _le=document.getElementById('list');if(_le)_le.innerHTML='<p class="sub">Ще немає даних за цей день.</p>';return;}
 let L=A.filter(o=>inScope(o)&&o.name.toLowerCase().includes(q)&&(selDrivers.size===0||selDrivers.has(o.name))&&(statusF=='all'||statusOf(o)==statusF||(statusF=='nowork'&&statusOf(o)=='low')));
 const key={attn:o=>[rank[statusOf(o)],-(o.idle||0)],start:o=>[o.start_h==null?99:o.start_h],plan:o=>{const p=plan(o);return p.done?[0,-(o.net||0)]:(p.hLeft!=null?[1,p.hLeft]:[2,0]);},gross:o=>[-(o.gross||0)],unacc:o=>[-(o.unacc_km||0)]}[sort];
@@ -4276,7 +4385,7 @@ function renderDyn(){
 function dayDynamics(o){
   var ks=Object.keys(DAYS||{}).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);});
   if(ks.length<2)return '';
-  var days=ks.sort().map(function(k){var dd=DAYS[k];var x=(dd.drivers||[]).find(function(z){return z.name===o.name;});if(!x)return null;return {k:k,lab:dd.date_label||k,net:x.net||0,pace:x.pace_net,ord:x.orders||0,pct:Math.round((x.net||0)/planOf(x)*100)};}).filter(Boolean);
+  var days=ks.sort().map(function(k){var dd=DAYS[k];var x=((parkMode()==='all'?dd:rptHy(k)).drivers||[]).find(function(z){return z.name===o.name;});if(!x)return null;return {k:k,lab:dd.date_label||k,net:x.net||0,pace:x.pace_net,ord:x.orders||0,pct:Math.round((x.net||0)/planOf(x)*100)};}).filter(Boolean);
   if(days.length<2)return '';
   function gv2(n){return (Math.round(n||0)).toLocaleString('uk-UA');}
   var MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
@@ -4330,7 +4439,7 @@ const dsin=document.getElementById('daystart');if(dsin){dsin.value=hm(Math.round
 const sein=document.getElementById('shiftend');sein.onchange=e=>{const m=/(\d+):(\d+)/.exec(e.target.value);if(m)SHIFTEND=+m[1]*60+ +m[2];var ls=document.getElementById('legshift');if(ls)ls.textContent=e.target.value;kpis();renderList();if(cur!=null)openDetail(cur);};
 
 function getFleet(){return [...new Set((document.getElementById('fleetTxt').value.split(/[\n,;]+/).map(x=>NORM(x.trim())).filter(Boolean)))];}
-function startedSet(){var s=new Set();(A||[]).forEach(function(o){if(o.start_h!=null&&o.plate_norm)s.add(o.plate_norm);});return s;}var _startedByDay={};function startedSetForDay(k){if(_startedByDay[k])return _startedByDay[k];var d=(typeof DAYS!=='undefined')?DAYS[k]:null;var s=new Set();if(d){var H=(d&&d._parts)?hydrate(d):d;((H&&H.drivers)||[]).forEach(function(o){if(o.start_h!=null&&o.plate_norm)s.add(o.plate_norm);});}_startedByDay[k]=s;return s;}function carIdleDays(plate){if(typeof DAYS==='undefined')return {n:1,exact:false};var ks=Object.keys(DAYS).sort();if(!ks.length)return {n:1,exact:false};var cur=(DATA&&DATA.date)||ks[ks.length-1];function dn(x){var p=String(x).split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/86400000;}var last=null;for(var i=ks.length-1;i>=0;i--){if(ks[i]>cur)continue;if(startedSetForDay(ks[i]).has(plate)){last=ks[i];break;}}if(last)return {n:Math.max(1,Math.round(dn(cur)-dn(last))),exact:true};return {n:Math.max(1,Math.round(dn(cur)-dn(ks[0]))+1),exact:false};}function standing(){if(typeof DATA==='undefined'||!DATA)return [];const st=startedSet();const seen=new Set();const out=[];const gc=DATA.gps_cars||{};var _nm=(typeof lastDriverByPlate==='function')?lastDriverByPlate():{},_pp=(typeof drvPass==='function')?drvPass():{};
+function startedSet(){var s=new Set();(A||[]).forEach(function(o){if(o.start_h!=null&&o.plate_norm)s.add(o.plate_norm);});/* авто, що працює в іншому парку, не простоює */if(parkMode()!=='all'&&DATA&&DATA.date){var _f=rptHy(DATA.date,'all');((_f&&_f.drivers)||[]).forEach(function(o){if(o.start_h!=null&&o.plate_norm)s.add(o.plate_norm);});}return s;}var _startedByDay={};function startedSetForDay(k){if(_startedByDay[k])return _startedByDay[k];var d=(typeof DAYS!=='undefined')?DAYS[k]:null;var s=new Set();if(d){var H=(d&&d._parts)?hydrate(d):d;((H&&H.drivers)||[]).forEach(function(o){if(o.start_h!=null&&o.plate_norm)s.add(o.plate_norm);});}_startedByDay[k]=s;return s;}function carIdleDays(plate){if(typeof DAYS==='undefined')return {n:1,exact:false};var ks=Object.keys(DAYS).sort();if(!ks.length)return {n:1,exact:false};var cur=(DATA&&DATA.date)||ks[ks.length-1];function dn(x){var p=String(x).split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/86400000;}var last=null;for(var i=ks.length-1;i>=0;i--){if(ks[i]>cur)continue;if(startedSetForDay(ks[i]).has(plate)){last=ks[i];break;}}if(last)return {n:Math.max(1,Math.round(dn(cur)-dn(last))),exact:true};return {n:Math.max(1,Math.round(dn(cur)-dn(ks[0]))+1),exact:false};}function standing(){if(typeof DATA==='undefined'||!DATA)return [];const st=startedSet();const seen=new Set();const out=[];const gc=DATA.gps_cars||{};var _nm=(typeof lastDriverByPlate==='function')?lastDriverByPlate():{},_pp=(typeof drvPass==='function')?drvPass():{};
 Object.keys(gc).forEach(pl=>{if(st.has(pl))return;if(!plateIsTaxi(pl,_nm,_pp))return;seen.add(pl);const c=gc[pl];out.push({plate:pl,car:c.car,gps_km:c.km,addr:c.addr,dur:c.dur,driver:'',gps:true});});
 getFleet().forEach(p=>{if(seen.has(p)||st.has(p))return;if(!plateIsTaxi(p,_nm,_pp))return;seen.add(p);out.push({plate:p,car:'',driver:'',gps:false});});
 return out.filter(c=>!isOOS(c.plate)).sort((a,b)=>(a.gps_km||0)-(b.gps_km||0));}
@@ -4734,9 +4843,13 @@ async function renderStatus(silent){
   var nameMap=(typeof lastDriverByPlate==='function')?lastDriverByPlate():{};
   function nrm(p){return (typeof NPL==='function')?NPL(p):String(p||'').toUpperCase();}
   var cars={};
-  function add(list,src){(list||[]).forEach(function(d){var pn=nrm(d.car);if(!pn||pn==='—')return;if(!cars[pn])cars[pn]={plate:pn,driver:'',bolt:null,uklon:null};cars[pn][src]={label:d.label,dot:d.dot,group:d.group,order:d.order};if(d.driver&&!cars[pn].driver)cars[pn].driver=d.driver;});}
+  function add(list,src){(list||[]).forEach(function(d){var pn=nrm(d.car);if(!pn||pn==='—')return;if(!cars[pn])cars[pn]={plate:pn,driver:'',bolt:null,uklon:null};cars[pn][src]={label:d.label,dot:d.dot,group:d.group,order:d.order,park:d.park};if(d.driver&&!cars[pn].driver)cars[pn].driver=d.driver;});}
   add(bolt&&bolt.drivers,'bolt');
   add(ukl&&ukl.drivers,'uklon');
+  if(bolt&&bolt.parks)['trad','rent'].forEach(function(k){if(bolt.parks[k]&&!bolt.parks[k].ok)errB+=(errB?'; ':'')+PARK_NAMES[k].toLowerCase()+' парк не відповів ('+(bolt.parks[k].error||'')+')';});
+  if(parkMode()!=='all')Object.keys(cars).forEach(function(pn){var bp=cars[pn].bolt&&cars[pn].bolt.park;
+    var inRent=bp==='rent'||bp==='both',inTrad=bp==='trad'||bp==='both'||!!cars[pn].uklon;
+    if(parkMode()==='rent'?!inRent:!inTrad)delete cars[pn];});
   Object.keys(cars).forEach(function(pn){if(!cars[pn].driver)cars[pn].driver=nameMap[pn]||'';});
   var _notes=(typeof carNotes==='function')?carNotes():{};
   var JUSTIFIED=new Set(['Утримуємо як підмінне','На ремонті / ТО','ДТП / пошкоджено','Водій на вихідному','Водій захворів','Не готове до таксі / готуємо до випуску']);
@@ -4791,7 +4904,7 @@ async function renderStatus(silent){
   }
   var rows=list.map(function(c){var dim=(c.overall==='offline'&&c.alert!=='red'&&c.alert!=='yellow')?' style="opacity:.55"':'';
     var hideBtn='<button title="Прибрати зі списку" onclick="statusHide(&quot;'+c.plate+'&quot;)" style="border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-size:11px;padding:2px 7px;border-radius:6px;margin-left:6px">✕</button>';
-    return '<tr'+dim+'><td style="font-weight:700;white-space:nowrap">'+c.plate+hideBtn+'</td><td>'+(c.driver||'—')+'<div>'+idleInfo(c)+'</div></td><td>'+cell(c.bolt)+'</td><td>'+cell(c.uklon)+'</td></tr>';}).join('');
+    return '<tr'+dim+'><td style="font-weight:700;white-space:nowrap">'+c.plate+hideBtn+'</td><td>'+(c.driver||'—')+parkTag(c.bolt&&c.bolt.park==='rent'?'rent':'')+'<div>'+idleInfo(c)+'</div></td><td>'+cell(c.bolt)+'</td><td>'+cell(c.uklon)+'</td></tr>';}).join('');
   var warn='';
   if(errB)warn+='<div style="color:#b7791f;font-size:12.5px">⚠ Bolt: '+errB+'</div>';
   if(errU)warn+='<div style="color:#b7791f;font-size:12.5px">⚠ Uklon: '+errU+'</div>';
@@ -4908,8 +5021,8 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
   }).join('');
   el.innerHTML='<h1>📦 <span class="accent">Завантажено</span></h1><p class="sub">Що є в системі — по місяцях і тижнях (пн–нд). Зелені клітинки — дні зі щоденними даними; під ними — брендування за тиждень.</p>'+body;
 }
-var APP_BUILD_N=114;
-var APP_BUILD='збірка 09.11 · v'+APP_BUILD_N;
+var APP_BUILD_N=115;
+var APP_BUILD='збірка 22.12 · v'+APP_BUILD_N;
 async function versionCheck(){if(typeof supa==='undefined'||!supa)return;try{
   var r=await supa.from('app_data').select('value').eq('key','kv:appbuild').maybeSingle();
   var cv=(r&&r.data&&r.data.value!=null)?r.data.value:0;var cloudN=parseInt((typeof cv==='object'&&cv)?(cv.n||0):cv)||0;
@@ -5920,7 +6033,7 @@ if(!parts.bolt_income&&!parts.uklon_agg&&!parts.bolt_hist&&!parts.uklon_trips){t
 DATA=PROC.buildData(parts,dayCutMin());
 if(!DATA.drivers.length){throw new Error('Дані порожні — у файлах немає водіїв за цей період.');}
 DATA._parts=parts;
-registerDay(DATA);boot();
+registerDay(DATA);DATA=parkView(DATA);boot();
 if(unknown.length){console.warn('не розпізнано:',unknown);}
 }catch(err){upErr.textContent='Помилка: '+err.message;upErr.classList.remove('hide');processBtn.disabled=false;processBtn.textContent='Порахувати день';}};
 document.getElementById('topnav').onclick=function(e){var h=e.target.closest('.ncat-h');if(h){e.stopPropagation();var cat=h.parentNode;var wasOpen=cat.classList.contains('open');[].forEach.call(document.querySelectorAll('#topnav .ncat'),function(c){c.classList.remove('open');});if(!wasOpen)cat.classList.add('open');return;}var b=e.target.closest('button[data-v]');if(b){showView(b.dataset.v);[].forEach.call(document.querySelectorAll('#topnav .ncat'),function(c){c.classList.remove('open');});}};
@@ -5958,15 +6071,15 @@ function boltOrdersToParts(orders){
   var hist=[],inc={};
   (orders||[]).forEach(function(o){
     var pr=o.order_price||{};var st=stMap[o.order_status]||o.order_status||'';var pay=payMap[o.payment_method]||'Через додаток';
-    hist.push({'Дата':fmtDate(o.payment_confirmed_timestamp||o.order_created_timestamp),'Водій':o.driver_name||'','Номерний знак':o.vehicle_license_plate||'','Модель авто':o.vehicle_model||'','Категорія':(o.category_info&&o.category_info.name)||'','Статус':st,'Відстань|км':(o.ride_distance!=null)?(o.ride_distance/1000).toFixed(2):'','Ціна поїздки|₴':(pr.ride_price!=null)?String(pr.ride_price):'','Спосіб оплати':pay,'Тривалість поїздки (мінімум)':(o.order_pickup_timestamp&&o.order_drop_off_timestamp)?String(Math.round((o.order_drop_off_timestamp-o.order_pickup_timestamp)/60)):''});
-    if(pr.net_earnings!=null&&countsMoney(o)){var n=o.driver_name||'';var a=inc[n]||(inc[n]={n:n,g:0,gfin:0,net:0,cash:0,tip:0,cdisc:0});a.g+=(pr.ride_price||0);if(o.order_status==='finished'&&(pr.ride_price||0)>0)a.gfin+=(pr.ride_price||0);a.net+=(pr.net_earnings||0);if(o.payment_method==='cash'&&(pr.ride_price||0)>0)a.cash+=(pr.ride_price||0);a.cdisc+=(pr.cash_discount||0);a.tip+=(pr.tip||0);}
+    hist.push({'Парк':o._park==='rent'?'rent':undefined,'Дата':fmtDate(o.payment_confirmed_timestamp||o.order_created_timestamp),'Водій':o.driver_name||'','Номерний знак':o.vehicle_license_plate||'','Модель авто':o.vehicle_model||'','Категорія':(o.category_info&&o.category_info.name)||'','Статус':st,'Відстань|км':(o.ride_distance!=null)?(o.ride_distance/1000).toFixed(2):'','Ціна поїздки|₴':(pr.ride_price!=null)?String(pr.ride_price):'','Спосіб оплати':pay,'Тривалість поїздки (мінімум)':(o.order_pickup_timestamp&&o.order_drop_off_timestamp)?String(Math.round((o.order_drop_off_timestamp-o.order_pickup_timestamp)/60)):''});
+    if(pr.net_earnings!=null&&countsMoney(o)){var n=o.driver_name||'';var _ik=(o._park==='rent'?'rent|':'')+n;var a=inc[_ik]||(inc[_ik]={n:n,p:o._park,g:0,gfin:0,net:0,cash:0,tip:0,cdisc:0});a.g+=(pr.ride_price||0);if(o.order_status==='finished'&&(pr.ride_price||0)>0)a.gfin+=(pr.ride_price||0);a.net+=(pr.net_earnings||0);if(o.payment_method==='cash'&&(pr.ride_price||0)>0)a.cash+=(pr.ride_price||0);a.cdisc+=(pr.cash_discount||0);a.tip+=(pr.tip||0);}
     else if(pr.net_earnings&&(o.order_status==='client_cancelled'||o.order_status==='client_did_not_show')){
       /* Плата за скасування й компенсації Bolt (як у звіті «Дохід водіїв»): у чистий дохід додаємо лише net.
          Валовий, готівку й поїздки не чіпаємо. driver_did_not_respond та інші дублікати не рахуємо. */
-      var n2=o.driver_name||'';var a2=inc[n2]||(inc[n2]={n:n2,g:0,gfin:0,net:0,cash:0,tip:0,cdisc:0});a2.net+=pr.net_earnings;
+      var n2=o.driver_name||'';var _ik2=(o._park==='rent'?'rent|':'')+n2;var a2=inc[_ik2]||(inc[_ik2]={n:n2,p:o._park,g:0,gfin:0,net:0,cash:0,tip:0,cdisc:0});a2.net+=pr.net_earnings;
     }
   });
-  var income=Object.keys(inc).map(function(k){var a=inc[k];return {'Водій':a.n,'Валовий дохід (всього)|₴':a.g.toFixed(2),'Валове виконаних|₴':(a.gfin||0).toFixed(2),'Отримано готівкою|₴':(a.cash-a.cdisc).toFixed(2),'Чистий дохід|₴':a.net.toFixed(2),'Чайові від пасажирів|₴':a.tip.toFixed(2)};});
+  var income=Object.keys(inc).map(function(k){var a=inc[k];return {'Парк':a.p==='rent'?'rent':undefined,'Водій':a.n,'Валовий дохід (всього)|₴':a.g.toFixed(2),'Валове виконаних|₴':(a.gfin||0).toFixed(2),'Отримано готівкою|₴':(a.cash-a.cdisc).toFixed(2),'Чистий дохід|₴':a.net.toFixed(2),'Чайові від пасажирів|₴':a.tip.toFixed(2)};});
   return {bolt_income:income,bolt_hist:hist,uklon_agg:[],uklon_trips:[],wialon_trips_rows:[],wialon_stops_rows:[]};
 }
 function extractOrders(j){var found=[];function isOrd(x){return x&&typeof x==='object'&&('order_status'in x||'order_price'in x||'driver_name'in x||'vehicle_license_plate'in x);}function walk(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){if(x.length&&(isOrd(x[0])||isOrd(x[1])))found.push(x);x.forEach(walk);return;}Object.keys(x).forEach(function(k){walk(x[k])});}walk(j);found.sort(function(a,b){return b.length-a.length});return found[0]||[];}
@@ -5984,14 +6097,25 @@ async function updateBolt(){
     var bp=boltOrdersToParts(orders);
     var _fb=await dayBaseForUpdate(date);if(!_fb.ok)throw new Error('не вдалося взяти повний день '+date+' з хмари. Спробуй ще раз (так Uklon і GPS не затруться)');
     var ex=_fb.day;var base=(ex&&ex._parts)?Object.assign({},ex._parts):{bolt_income:[],bolt_hist:[],uklon_agg:[],uklon_trips:[],wialon_trips_rows:[],wialon_stops_rows:[]};
+    /* Якщо один із парків не відповів або раптом віддав порожньо — лишаємо його попередні рядки, а не затираємо */
+    var _pk=(j&&j.parks)||null,_kept=[];
+    ['trad','rent'].forEach(function(pk){
+      var mine=function(r){return (r['Парк']==='rent'?'rent':'trad')===pk;};
+      if(bp.bolt_hist.some(mine))return;
+      var oi=(base.bolt_income||[]).filter(mine),oh=(base.bolt_hist||[]).filter(mine);
+      if(oh.length||oi.length){bp.bolt_income=bp.bolt_income.concat(oi);bp.bolt_hist=bp.bolt_hist.concat(oh);_kept.push(pk);}
+    });
     base.bolt_income=bp.bolt_income;base.bolt_hist=bp.bolt_hist;
     var D=PROC.buildData(base,dayCutMin());if(!D.drivers.length)throw new Error('немає водіїв у відповіді');
     D._parts=base;D.date=date;D.date_label=isoDateLabel(date);D.window=buildWin(date,D.now_min);
-    DATA=D;registerDay(D);
+    registerDay(D);DATA=parkView(D);
     document.getElementById('uploader').classList.add('hide');document.getElementById('app').classList.remove('hide');
     if(!window._rptBatch)boot();
     var fin=orders.filter(function(o){return o.order_status==='finished'}).length;
-    stat.textContent='✓ '+date+': '+orders.length+' замовлень · '+fin+' виконаних';stat.className='bb-stat ok';
+    var _msg='✓ '+date+': '+orders.length+' замовлень · '+fin+' виконаних',_badPk='';
+    if(_pk){var _fr=orders.filter(function(o){return o._park==='rent'&&o.order_status==='finished';}).length;if(_fr)_msg+=' (з них оренда '+_fr+')';
+      ['trad','rent'].forEach(function(k){if(_pk[k]&&!_pk[k].ok)_badPk+=' · ⚠ Помилка: '+PARK_NAMES[k].toLowerCase()+' парк не відповів ('+(_pk[k].error||'')+')'+(_kept.indexOf(k)>=0?', лишив попередні цифри':'');});}
+    stat.textContent=_msg+_badPk;stat.className='bb-stat '+(_badPk?'bad':'ok');
   }catch(err){stat.textContent='Помилка: '+err.message;stat.className='bb-stat bad';}
   btn.textContent=old;btn.disabled=false;
 }
@@ -6031,7 +6155,7 @@ async function updateUklon(){
     base.uklon_agg=agg;base.uklon_trips=j.uklon_trips||[];
     var D=PROC.buildData(base,dayCutMin());D._parts=base;
     D.date=date;D.date_label=isoDateLabel(date);D.window=buildWin(date,D.now_min);
-    DATA=D;registerDay(D);if(!window._rptBatch)boot();
+    registerDay(D);DATA=parkView(D);if(!window._rptBatch)boot();
     stat.textContent='✓ Uklon '+date+': '+agg.length+' водіїв · '+(j.count_orders||0)+' поїздок';stat.className='bb-stat ok';
   }catch(err){stat.textContent='Помилка Uklon: '+err.message;stat.className='bb-stat bad';}
   btn.textContent=old;btn.disabled=false;
@@ -6067,7 +6191,7 @@ async function updateGPS(){
     base.wialon_trips_rows=trips;base.wialon_stops_rows=stops;
     var D=PROC.buildData(base,dayCutMin());D._parts=base;
     D.date=date;D.date_label=isoDateLabel(date);D.window=buildWin(date,D.now_min);
-    DATA=D;registerDay(D);if(!window._rptBatch)boot();
+    registerDay(D);DATA=parkView(D);if(!window._rptBatch)boot();
     stat.textContent='✓ GPS '+date+': '+trips.length+' поїздок · '+stops.length+' стоянок';stat.className='bb-stat ok';
   }catch(err){stat.textContent='Помилка GPS: '+err.message;stat.className='bb-stat bad';}
   btn.textContent=old;btn.disabled=false;
@@ -6168,7 +6292,7 @@ function _unsyncedBanner(){
   var b=el.querySelector('button');if(b)b.onclick=function(){b.disabled=true;b.textContent='Зберігаю…';cloudRetryUnsynced();};
 }
 async function cloudSaveDay(d){
-  if(!supa||!d||!d.date)return false;
+  if(!supa||!d||!d.date||d._parkView)return false;   /* вигляд одного парку в хмару не пишемо */
   if(!d._parts&&d._light)return false;            /* полегшену копію в хмару не пишемо */
   var k=d.date,ok=false;
   for(var a=0;a<2&&!ok;a++){
@@ -6200,8 +6324,8 @@ if(x.key==="kv:fleet"&&typeof x.value==="string"){try{localStorage.setItem("flee
 function showLogin(b){var el=document.getElementById("login");if(el)el.style.display=b?"flex":"none";}
 function revealForm(){var l=document.getElementById("loginLoading"),f=document.getElementById("loginForm");if(l)l.style.display="none";if(f)f.style.display="block";}
 async function startCloud(){try{loadDays();}catch(e){}  /* спершу локальні дні: інакше cloudLoadDays→saveDays затирав у браузері новіші, ще не збережені в хмару */
-await cloudLoadDays();await cloudLoadKV();try{loadDays();}catch(e){}var ks=Object.keys(DAYS).sort();if(ks.length){DATA=hydrate(DAYS[ks[ks.length-1]]);boot();}else{showUploaderOnly();}try{if(Object.keys(_unsyncedGet()).length)cloudRetryUnsynced();}catch(e){}}
-function startLocal(){try{loadDays();var ks=Object.keys(DAYS).sort();if(ks.length){DATA=hydrate(DAYS[ks[ks.length-1]]);boot();}else{showUploaderOnly();}}catch(e){console.error(e);}}
+await cloudLoadDays();await cloudLoadKV();try{loadDays();}catch(e){}var ks=Object.keys(DAYS).sort();if(ks.length){DATA=parkView(hydrate(DAYS[ks[ks.length-1]]));boot();}else{showUploaderOnly();}try{if(Object.keys(_unsyncedGet()).length)cloudRetryUnsynced();}catch(e){}}
+function startLocal(){try{loadDays();var ks=Object.keys(DAYS).sort();if(ks.length){DATA=parkView(hydrate(DAYS[ks[ks.length-1]]));boot();}else{showUploaderOnly();}}catch(e){console.error(e);}}
 async function checkAuth(){if(!supa){startLocal();return;}try{const sx=await supa.auth.getSession();if(sx&&sx.data&&sx.data.session){startCloud();}else{showLogin(true);revealForm();}}catch(e){console.error(e);showLogin(true);revealForm();}}
 (function(){var lb=document.getElementById("loginBtn");
  if(lb)lb.onclick=async function(){var em=(document.getElementById("loginEmail").value||"").trim();var pw=document.getElementById("loginPass").value||"";var er=document.getElementById("loginErr");if(er)er.textContent="";
@@ -6276,8 +6400,8 @@ try{var _t0=(document.documentElement.getAttribute('data-theme')==='dark')?'dark
     window._cmpHyd=window._cmpHyd||{};
     var byKey={};
     ad.forEach(function(dk){
-      var day=DAYS[dk]; var ck=dk+'|'+((day&&day._ts)||0);
-      var D=window._cmpHyd[ck]; if(!D){D=(day&&day._parts&&typeof hydrate==='function')?hydrate(day):day;window._cmpHyd[ck]=D;}
+      var day=DAYS[dk]; var ck=dk+'|'+((day&&day._ts)||0)+'|'+parkMode();
+      var D=window._cmpHyd[ck]; if(!D){D=parkView((day&&day._parts&&typeof hydrate==='function')?hydrate(day):day);window._cmpHyd[ck]=D;}
       var drv=(D&&D.drivers)||[];
       drv.forEach(function(o){
         if(!o||!o.name)return;

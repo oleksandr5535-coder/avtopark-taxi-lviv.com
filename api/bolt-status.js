@@ -13,6 +13,7 @@
 // Змінні оточення: BOLT_V2_CLIENT_ID/BOLT_V2_CLIENT_SECRET (ключі v2 з кабінету);
 // якщо їх нема — підхоплює старі BOLT_CLIENT_ID/BOLT_CLIENT_SECRET.
 
+import { PARKS } from './_parks.js';
 const COMPANY_ID = 25859;
 const API = 'https://node.bolt.eu/fleet-integration-gateway/fleetIntegration/v1';
 const API2 = 'https://node.bolt.eu/fleet-integration-gateway-v2/fleetIntegration/v2';
@@ -69,11 +70,12 @@ function fullName(d) {
 }
 
 // v2 getDrivers: повний список водіїв (з пагінацією про запас)
-async function allDrivers(token) {
+async function allDrivers(token, company) {
   const out = []; const limit = 1000; let offset = 0;
   for (let guard = 0; guard < 5; guard++) {
-    const j = await post(API2, token, 'getDrivers', { company_id: COMPANY_ID, statuses: ['active'], offset, limit });
+    const j = await post(API2, token, 'getDrivers', { company_id: company, statuses: ['active'], offset, limit });
     const arr = (j && j.data && j.data.drivers) || [];
+    if (j && j.code) throw new Error('Bolt ' + j.code + ' ' + (j.message || ''));
     out.push(...arr);
     if (arr.length < limit) break;
     offset += limit;
@@ -95,11 +97,22 @@ function orderFromStops(o) {
 async function buildV2() {
   const token = await getToken(true);
   const now = Math.floor(Date.now() / 1000);
-  const [onlineResp, roster] = await Promise.all([
-    post(API2, token, 'getOnlineDrivers', { company_id: COMPANY_ID }),
-    allDrivers(token),
-  ]);
-  const online = (onlineResp && onlineResp.data && onlineResp.data.drivers) || [];
+  // обидва парки; якщо один не відповів — показуємо другий і пишемо причину в parks
+  const parks = {}, online = [], roster = [];
+  for (const p of PARKS) {
+    try {
+      const [onlineResp, list] = await Promise.all([
+        post(API2, token, 'getOnlineDrivers', { company_id: p.id }),
+        allDrivers(token, p.id),
+      ]);
+      if (onlineResp && onlineResp.code) throw new Error('Bolt ' + onlineResp.code + ' ' + (onlineResp.message || ''));
+      const on = (onlineResp && onlineResp.data && onlineResp.data.drivers) || [];
+      on.forEach(d => online.push(Object.assign({}, d, { _park: p.park })));
+      list.forEach(d => roster.push(Object.assign({}, d, { _park: p.park })));
+      parks[p.park] = { ok: true, online: on.length, drivers: list.length };
+    } catch (e) { parks[p.park] = { ok: false, error: e.message }; }
+  }
+  if (!Object.values(parks).some(x => x.ok)) throw new Error(Object.values(parks).map(x => x.error).join('; '));
 
   const drivers = [];
   const seen = new Set();
@@ -112,6 +125,7 @@ async function buildV2() {
     if (ch) { const t = Date.parse(ch); if (!isNaN(t)) minsAgo = Math.max(0, Math.round((now - t / 1000) / 60)); }
     if (d.uuid) seen.add(d.uuid);
     drivers.push({
+      park: d._park,
       car: (d.vehicle && d.vehicle.registration_number) || '—',
       driver: fullName(d),
       state: code, label: st.label, group: st.group, dot: st.dot,
@@ -135,11 +149,12 @@ async function buildV2() {
     const name = fullName(d);
     const key = plate === '—' ? '—' + Object.keys(offByPlate).length : plate;
     if (offByPlate[key]) {
+      if (offByPlate[key].park !== d._park) offByPlate[key].park = 'both';
       if (name && offByPlate[key].driver.indexOf(name) === -1) offByPlate[key].driver += ', ' + name;
     } else {
       const st = STATE2.offline;
       offByPlate[key] = {
-        car, driver: name,
+        park: d._park, car, driver: name,
         state: 'offline', label: st.label, group: st.group, dot: st.dot,
         mins_ago: null, lat: null, lng: null, order: null,
       };
@@ -155,7 +170,7 @@ async function buildV2() {
   for (const d of drivers) counts[d.group] = (counts[d.group] || 0) + 1;
   counts.online = counts.free + counts.on_order + counts.break;
 
-  return { ok: true, updated: new Date().toISOString(), source: 'v2', counts, drivers };
+  return { ok: true, updated: new Date().toISOString(), source: 'v2', parks, counts, drivers };
 }
 
 function htmlV2(p) {

@@ -4,6 +4,7 @@
 //   /api/sync?key=CRON_SECRET&date=2026-10-15  -> конкретний день
 //   /api/sync?key=CRON_SECRET&date=...&dry=1   -> лише показати цифри, НІЧОГО не писати
 // Змінні Vercel: SUPABASE_SERVICE_KEY, CRON_SECRET (+ вже наявні ключі Bolt/Uklon).
+// У кабінет водіїв ідуть лише поїздки традиційного парку: гроші орендного водій отримує від Bolt напряму.
 // Рахує так само, як дашборд (publishWeekCore): чисте Bolt/Uklon, готівка, поїздки, км.
 import boltHandler from './bolt.js';
 import uklonHandler from './uklon.js';
@@ -222,7 +223,7 @@ function kyivNow() {
 const prevDay = d => new Date(Date.parse(d + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
 
 async function syncDay(date, ctx, dry) {
-  const [bj, uj] = await Promise.all([callHandler(boltHandler, { date }), callHandler(uklonHandler, { date })]);
+  const [bj, uj] = await Promise.all([callHandler(boltHandler, { date, park: 'trad' }), callHandler(uklonHandler, { date })]);
   const res = { date, bolt: bj.ok === false ? ('помилка: ' + bj.error) : 'ok', uklon: uj.ok === false ? ('помилка: ' + uj.error) : 'ok' };
   // якщо платформа не відповіла — цей день пропускаємо, щоб не затерти старі цифри нулями
   if (bj.ok === false || uj.ok === false) { res.skipped = true; return res; }
@@ -248,7 +249,7 @@ export default async function handler(req, res) {
       const n = Math.max(1, Math.min(7, parseInt(q.days || '1', 10) || 1));
       const start = String(q.date || kyivNow().date);
       const dates = []; for (let i = 0; i < n; i++) dates.push(new Date(Date.parse(start + 'T12:00:00Z') + i * 86400000).toISOString().slice(0, 10));
-      const d = await diagCore(dates, async (date, trt) => { const j = await callHandler(boltHandler, { date, trt }); if (j.ok === false) throw new Error('Bolt ' + date + ' ' + trt + ': ' + j.error); return extractOrders(j); });
+      const d = await diagCore(dates, async (date, trt) => { const j = await callHandler(boltHandler, { date, trt, park: 'trad' }); if (j.ok === false) throw new Error('Bolt ' + date + ' ' + trt + ': ' + j.error); return extractOrders(j); });
       const drv = Object.entries(d.drivers).map(([name, x]) => ({ name, ...x, merge_minus_none: r2(x.merge - x.none) })).sort((a, b) => Math.abs(b.merge_minus_none) - Math.abs(a.merge_minus_none)).slice(0, 15);
       return res.status(200).send(JSON.stringify({ ok: true, diag: true, from: dates[0], to: dates[dates.length - 1], week: d.week, days: d.days, top_driver_differences: drv }));
     }
