@@ -4204,7 +4204,7 @@ function setPark(m){
   if(DATA&&DATA.date&&DAYS[DATA.date]){DATA=parkView(hydrate(DAYS[DATA.date]));boot();showView(v);try{window.scrollTo(0,y);}catch(e){}}
   renderParkBar();
 }
-var PARK_VIEWS=['overview','drivers','cars','week','report','compare','status','dyn','owner','morning','standing','tracker','branding'];
+var PARK_VIEWS=['overview','drivers','cars','week','report','compare','status','dyn','owner','morning','standing','tracker'];
 function renderParkBar(){
   var el=document.getElementById('parkBar');if(!el)return;
   if(PARK_VIEWS.indexOf(view)<0||!DATA){el.classList.add('hide');return;}
@@ -4519,7 +4519,7 @@ function boltBrandObj(weekMonKey,plateNorm){try{var w=(window._boltBrand||{})[we
    Гроші за брендування Bolt платить парку в ОБОХ парках (кабінет Bolt → Дохід компанії → Винагороди за брендування). */
 var RENT_SINCE='2026-12-21';
 function brandPart(o,park){if(!o)return 0;var r=o.rent||0;return park==='rent'?r:(o.trad!=null?o.trad:(o.income||0)-r);}
-function boltBrandReal(weekMonKey,plateNorm,mode){var o=boltBrandObj(weekMonKey,plateNorm);if(!o||o.income==null)return null;mode=mode||parkMode();return mode==='all'?o.income:brandPart(o,mode);}
+function boltBrandReal(weekMonKey,plateNorm,mode){var o=boltBrandObj(weekMonKey,plateNorm);if(!o||o.income==null)return null;mode=mode||(view==='branding'?'all':parkMode());return mode==='all'?o.income:brandPart(o,mode);}
 // ===== Uklon брендування (через /api/uklon-branding) =====
 function uklonBrandLocal(){try{return JSON.parse(localStorage.getItem('uklonbrand')||'{}');}catch(e){return {};}}
 function uklonBrandSaveLocal(o){try{(localStorage.setItem('uklonbrand',JSON.stringify(o)),(typeof cloudSaveKV==='function')&&cloudSaveKV('uklonbrand',o));}catch(e){}}
@@ -4685,7 +4685,7 @@ function brandSetOv(token,plat,val){var all=brandFixLocal();var k=brandFixKey(we
 function brandTogglePaid(token,plat){var f=brandFixGet(weekMon,token);var key=plat==='bolt'?'boltPaid':'uklonPaid';var cur=(f[key]===undefined)?true:f[key];brandFixSet(weekMon,token,defObj(key,!cur));renderBranding();}
 function brandSetNote(token,val){brandFixSet(weekMon,token,{note:val});}
 function brandToggleExclude(token){var f=brandFixGet(weekMon,token);brandFixSet(weekMon,token,{excluded:!f.excluded});renderBranding();}
-function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;/* брендування орендного парку лишається парку — водієві з нього нічого */var _be=_brandEff(tok,m);var bolt=(_be.boltPaid&&m.plate_norm)?(boltBrandReal(weekMon,m.plate_norm,'trad')||0):0;if(parkMode()==='rent')bolt=0;var uklon=(parkMode()!=='rent'&&typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
+function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var bolt=_brandEff(tok,m).total;var uklon=(parkMode()!=='rent'&&typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
 function isLeasingDrv(token){try{var st=pctSettings()[token];if(!st)return false;var lz=parseFloat(st.lease);return !isNaN(lz)&&lz>0;}catch(e){return false;}}
 function defObj(k,v){var o={};o[k]=v;return o;}
 // ===== ТИП ВОДІЯ (авто/таксі/оренда/лізинг) — спільне, key=drvcat:all =====
@@ -4815,24 +4815,24 @@ function renderBranding(){var el=document.getElementById('branding');if(!el)retu
   var plateDrv={},plateOrders={};(A.list||[]).forEach(function(m){if(m.plate_norm){plateDrv[m.plate_norm]=m.name;plateOrders[m.plate_norm]=m.orders;}});
   var _plates={};Object.keys(boltW).forEach(function(x){_plates[x]=1;});Object.keys(uklW).forEach(function(x){_plates[x]=1;});
   var rows=Object.keys(_plates).map(function(pn){
-    var b=boltBrandReal(weekMon,pn)||0;var u=parkMode()==='rent'?0:((uklW[pn]&&uklW[pn].income)||0);var bR=parkMode()==='trad'?0:brandPart(boltW[pn],'rent');
+    var b=(boltW[pn]&&boltW[pn].income)||0;var u=(uklW[pn]&&uklW[pn].income)||0;
     var rawName=(uklW[pn]&&uklW[pn].driver)||plateDrv[pn]||'';
     var token=rawName?rpt_toks(rawName).join('|'):'';
     var excluded=(token&&typeof brandFixGet==='function')?!!(brandFixGet(weekMon,token)||{}).excluded:false;
     var ord=(uklW[pn]&&uklW[pn].orders)||(plateOrders[pn]!=null?plateOrders[pn]:0);
     var drvDisp=rawName?((typeof nameFor==='function')?nameFor(rawName):rawName):'';
-    return {plate:pn,driver:drvDisp,token:token,excluded:excluded,orders:ord,bolt:b,boltR:bR,uklon:u,total:b+u};
+    return {plate:pn,driver:drvDisp,token:token,excluded:excluded,orders:ord,bolt:b,uklon:u,total:b+u};
   }).filter(function(r){return r.total>0;});
   rows.sort(function(a,b){return b.total-a.total;});
   var sB=0,sU=0;rows.forEach(function(r){if(!r.excluded){sB+=r.bolt;sU+=r.uklon;}});
-  var sR=0;rows.forEach(function(r){if(!r.excluded)sR+=r.boltR;});var sT=sB+sU,sShare=(sT-sR)*pct/100;
+  var sT=sB+sU,sShare=sT*pct/100;
   function _m(n){return (typeof _bf==='function')?_bf(n):(Math.round(n||0)).toLocaleString('uk-UA');}
   var trs=rows.map(function(r){
     var exBtn=r.token?'<button class="br-ex '+(r.excluded?'off':'on')+'" style="margin-left:6px;font-size:11px;padding:2px 7px" onclick="brandToggleExclude(&quot;'+r.token+'&quot;)">'+(r.excluded?'\u2715':'\u2713')+'</button>':'';
-    var share=r.excluded?0:(r.total-r.boltR)*pct/100;
+    var share=r.excluded?0:r.total*pct/100;
     var op=r.excluded?' style="opacity:.4"':'';
     return '<tr'+op+'><td style="font-weight:700">'+r.plate+'</td><td>'+(r.driver||'\u2014')+exBtn+'</td><td class="r">'+r.orders+'</td>'
-      +'<td class="r">'+(r.bolt>0?_m(r.bolt)+' \u20b4':'\u2014')+(r.boltR>0?'<div style="font-size:11px;color:var(--amber-tx);font-weight:600">'+(r.boltR<r.bolt-0.005?'оренда '+_m(r.boltR):'оренда')+'</div>':'')+'</td>'
+      +'<td class="r">'+(r.bolt>0?_m(r.bolt)+' \u20b4':'\u2014')+'</td>'
       +'<td class="r">'+(r.uklon>0?_m(r.uklon)+' \u20b4':'\u2014')+'</td>'
       +'<td class="r" style="font-weight:700">'+_m(r.total)+' \u20b4</td>'
       +'<td class="r" style="font-weight:800;color:#0a7d33">'+_m(share)+' \u20b4</td></tr>';
@@ -4845,7 +4845,7 @@ function renderBranding(){var el=document.getElementById('branding');if(!el)retu
     +'<div class="wk-nav"><button class="wk-arrow" onclick="brandStep(-1)">\u2039</button><div class="wk-lab"><b>'+monL+' \u2013 '+sunL+'</b><span>тиждень '+wk+' \u00b7 '+rows.length+' авто</span></div><button class="wk-arrow" onclick="brandStep(1)">\u203a</button></div>'
     +brandWeekBadge(weekMon)
     +brandStatusBtnHtml()
-    +'<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--ink2)">Частка водія від брендування:</span><input type="number" inputmode="decimal" min="0" max="100" step="1" value="'+pct+'" onchange="brandSetSplit(this.value)" style="width:72px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;font-family:inherit"><span style="font-size:14px;font-weight:700;color:var(--ink)">%</span><span style="font-size:12px;color:var(--muted)">Bolt (традиційний) + Uklon. Брендування орендного парку повністю лишається парку.</span></div>'
+    +'<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--ink2)">Частка водія від брендування:</span><input type="number" inputmode="decimal" min="0" max="100" step="1" value="'+pct+'" onchange="brandSetSplit(this.value)" style="width:72px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;font-family:inherit"><span style="font-size:14px;font-weight:700;color:var(--ink)">%</span><span style="font-size:12px;color:var(--muted)">Bolt + Uklon</span></div>'
     +'<div class="br-grand">Разом брендування: <b>'+_m(sT)+' \u20b4</b> <span style="font-weight:400;color:var(--muted)">(Bolt '+_m(sB)+' + Uklon '+_m(sU)+')</span> \u00b7 водіям ('+pct+'%): <b>'+_m(sShare)+' \u20b4</b></div>'
     +tableHtml;
   brandStatusLoad();}

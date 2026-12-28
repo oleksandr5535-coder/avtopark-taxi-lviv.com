@@ -183,8 +183,7 @@ function ev(w, code) { return w.eval(code); }
   check('у хмарі обидва парки', c0()._meta[W2].parks.trad.total === 1500.5 && c0()._meta[W2].parks.rent.total === 1000 && c0()[W2].BC2222BB.income === 800, JSON.stringify(c0()));
   ev(w, "showView('branding')"); await sleep(100);
   const sh2 = ev(w, "document.querySelector('#branding .br-grand').textContent").replace(/\s/g, ' ');
-  check('водіям 50% лише з традиційного: 750,25 із 1 500,50; орендні 1 000 — парку', /Разом брендування: 2.500,50/.test(sh2) && /750,25/.test(sh2), sh2);
-  check('тиждень: Олег 50% від 500, орендний Андрій 0', ev(w, "weekBrandVal({name:'Олег Коваль',plate_norm:'BC2222BB',uOrd:0,bComp:0})") === 250 && ev(w, "weekBrandVal({name:'Андрій Орендний',plate_norm:'BC3333CC',uOrd:0,bComp:0})") === 0);
+  check('розрахунок як був: разом 2 500,50, водіям 50% = 1 250,25', /Разом брендування: 2.500,50/.test(sh2) && /1.250,25/.test(sh2), sh2);
   await brand('trad', [['BC1111AA', '1100']]);
   check('повторний файл традиційного замінює лише традиційний', JSON.stringify(bb()) === JSON.stringify([[1100, 300, 700], [1100, 0, 0], [0, 300, 700]]), JSON.stringify(bb()));
   u = await brand('trad', [['BC2222BB', '300'], ['BC3333CC', '700']]);
