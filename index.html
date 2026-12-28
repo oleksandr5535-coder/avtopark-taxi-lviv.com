@@ -2117,6 +2117,9 @@ select:focus,textarea:focus{
   .hp-sec{padding:15px 16px}
 }
 
+.br-upl{display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--inkp);color:var(--inkp-fg);border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700}
+.br-upl input{position:absolute;opacity:0;width:1px;height:1px}
+.br-upl:focus-within{outline:2px solid var(--amber);outline-offset:2px}
 #parkBar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 16px}
 #parkBar.hide{display:none}
 .pb-seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
@@ -2914,7 +2917,7 @@ function mkMsg(o,M,dayq,gv){
 }
 
 
-window.PROC={parseCSV:parseCSV,detect:detect,buildData:buildData,parkParts:parkParts};
+window.PROC={parseCSV:parseCSV,detect:detect,buildData:buildData,parkParts:parkParts,npl:NPL};
 })();
 let DATA=null,A,M,TARGET,NOW,HOURLY=300,TRIPGOAL=20,SHIFTEND=22*60;
 const gv=v=>v==null?"—":Math.round(v).toLocaleString("uk-UA");
@@ -3672,7 +3675,7 @@ async function publishWeekCore(mon){
         var bacc={};var seenP={};
         _bb.concat(_ub).forEach(function(pn){
           if(seenP[pn])return;seenP[pn]=1;
-          var bolt=boltBrandReal(mon,pn)||0,ukl=uklonBrandReal(mon,pn)||0;
+          var bolt=boltBrandReal(mon,pn,'trad')||0,ukl=uklonBrandReal(mon,pn)||0;
           if(!(bolt>0||ukl>0))return;
           var ld=lastOn[pn];
           var did2=ld?(byName[rpt_toks(ld.name).join('|')]||byPlate[NPL2(pn)]):byPlate[NPL2(pn)];
@@ -3741,8 +3744,8 @@ function renderWeek(){var el=document.getElementById('week');if(!el)return;
      Ручне тижневе поле, якщо заповнене, ПЕРЕКРИВАЄ суму денних — щоб можна було
      виправити, коли Bolt порахував інакше. Подвійного обліку немає: або одне, або друге. */
   var promo=_wkP>0?_wkP:_dsum;var _auto=(_wkP<=0&&_dsum>0);
-  /* Бордюр, промо й брендування водія, що є в обох парках, рахуємо в традиційному — щоб не задвоїти */
-  if(parkMode()==='rent'&&_tradNames&&_tradNames[tok]){bord=0;promo=0;brand=0;}
+  /* Бордюр і промо водія, що є в обох парках, рахуємо в традиційному — щоб не задвоїти */
+  if(parkMode()==='rent'&&_tradNames&&_tradNames[tok]){bord=0;promo=0;}
   var netD=(m.net||0)+bord+promo;var cashD=(m.cash||0)+bord;var card=netD-cashD;var cardBrand=card+brand;
   TT.net+=netD;TT.cash+=cashD;TT.card+=card;TT.brand+=brand;TT.cardBrand+=cardBrand;TT.bord+=bord;TT.promo+=promo;TT.kmP+=m.kmTotal||0;TT.kmG+=m.gpsKm||0;TT.orders+=m.orders||0;TT.online+=m.online||0;
   var brandCell=bv<0?'<span class="wk-brand off">\u2014</span>':(bv>0?'<span class="wk-brand">'+Math.round(bv)+'\u20b4</span>':'0');
@@ -4201,7 +4204,7 @@ function setPark(m){
   if(DATA&&DATA.date&&DAYS[DATA.date]){DATA=parkView(hydrate(DAYS[DATA.date]));boot();showView(v);try{window.scrollTo(0,y);}catch(e){}}
   renderParkBar();
 }
-var PARK_VIEWS=['overview','drivers','cars','week','report','compare','status','dyn','owner','morning','standing','tracker'];
+var PARK_VIEWS=['overview','drivers','cars','week','report','compare','status','dyn','owner','morning','standing','tracker','branding'];
 function renderParkBar(){
   var el=document.getElementById('parkBar');if(!el)return;
   if(PARK_VIEWS.indexOf(view)<0||!DATA){el.classList.add('hide');return;}
@@ -4511,7 +4514,12 @@ async function boltBrandCloudLoad(){if(typeof supa==='undefined'||!supa)return n
 async function boltBrandInit(){var c=await boltBrandCloudLoad();if(!c)c=boltBrandLocal();if(c&&typeof c==='object'){boltBrandSaveLocal(c);window._boltBrand=boltBrandBuildIndex(c);window._boltBrandMeta=(c&&c._meta)||{};if(typeof view!=='undefined'&&view==='branding'&&typeof renderBranding==='function')renderBranding();}}
 (function(){var _r=boltBrandLocal();window._boltBrand=boltBrandBuildIndex(_r);window._boltBrandMeta=(_r&&_r._meta)||{};})();
 function boltBrandObj(weekMonKey,plateNorm){try{var w=(window._boltBrand||{})[weekMonKey];if(!w)return null;var v=w[plateNorm];return (v==null)?null:v;}catch(e){return null;}}
-function boltBrandReal(weekMonKey,plateNorm){var o=boltBrandObj(weekMonKey,plateNorm);return (o&&o.income!=null)?o.income:null;}
+/* Брендування Bolt по парках. Запис авто: {income: разом, trad: ..., rent: ...}.
+   Старі записи без trad/rent — це традиційний парк (орендний працює з 21.12.2026).
+   Гроші за брендування Bolt платить парку в ОБОХ парках (кабінет Bolt → Дохід компанії → Винагороди за брендування). */
+var RENT_SINCE='2026-12-21';
+function brandPart(o,park){if(!o)return 0;var r=o.rent||0;return park==='rent'?r:(o.trad!=null?o.trad:(o.income||0)-r);}
+function boltBrandReal(weekMonKey,plateNorm,mode){var o=boltBrandObj(weekMonKey,plateNorm);if(!o||o.income==null)return null;mode=mode||parkMode();return mode==='all'?o.income:brandPart(o,mode);}
 // ===== Uklon брендування (через /api/uklon-branding) =====
 function uklonBrandLocal(){try{return JSON.parse(localStorage.getItem('uklonbrand')||'{}');}catch(e){return {};}}
 function uklonBrandSaveLocal(o){try{(localStorage.setItem('uklonbrand',JSON.stringify(o)),(typeof cloudSaveKV==='function')&&cloudSaveKV('uklonbrand',o));}catch(e){}}
@@ -4569,10 +4577,60 @@ function _brandMonday(dstr){var m=String(dstr).match(/(\d{4})-(\d{2})-(\d{2})/);
 function _brandDate(s){var m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})/);return m?(m[1]+'-'+m[2]+'-'+m[3]):null;}
 function _brandFmtD(iso){if(!iso)return '';var m=String(iso).match(/(\d{4})-(\d{2})-(\d{2})/);return m?(m[3]+'.'+m[2]+'.'+m[1]):String(iso);}
 function brandParseCampaignCsv(text){var rows=_csvRows(text);if(!rows.length)return {ok:false,err:'Порожній файл'};var head=rows[0].map(function(x){return String(x).trim().toLowerCase();});function col(names){for(var i=0;i<head.length;i++){for(var j=0;j<names.length;j++){if(head[i].indexOf(names[j])>-1)return i;}}return -1;}var cType=col(['застосов']),cStart=col(['початок']),cEnd=col(['кінець','кинець']),cPlate=col(['номер']),cMoney=col(['зароблен','гріш','грош','сума']);if(cType<0||cStart<0||cPlate<0||cMoney<0)return {ok:false,err:'Не розпізнано колонки. Потрібен файл «Звіт про кампанії».'};var weeks={},info={},used=0,plates={};for(var r=1;r<rows.length;r++){var row=rows[r];if(!row||row.length<=Math.max(cType,cStart,cPlate,cMoney))continue;var typ=String(row[cType]||'').trim().toLowerCase();if(typ.indexOf('авто')===-1)continue;var plate=String(row[cPlate]||'').trim();if(!plate||plate==='—'||plate==='-')continue;var wk=_brandMonday(row[cStart]);if(!wk)continue;var money=_brandParseMoney(row[cMoney]);if(!weeks[wk]){weeks[wk]={};info[wk]={from:null,to:null,total:0,plates:{}};}weeks[wk][plate]=(weeks[wk][plate]||0)+money;var ds=_brandDate(row[cStart]),de=cEnd>=0?_brandDate(row[cEnd]):null;if(ds&&(!info[wk].from||ds<info[wk].from))info[wk].from=ds;if(de&&(!info[wk].to||de>info[wk].to))info[wk].to=de;info[wk].total+=money;info[wk].plates[plate]=1;used++;plates[plate]=1;}var wlist=Object.keys(weeks).sort();wlist.forEach(function(wk){info[wk].plateCount=Object.keys(info[wk].plates).length;});return {ok:true,weeks:weeks,info:info,rowsUsed:used,plates:Object.keys(plates).length,weekList:wlist};}
-async function brandApplyUploaded(p){var raw=null;try{raw=await boltBrandCloudLoad();}catch(e){}if(!raw||typeof raw!=='object')raw=boltBrandLocal()||{};if(!raw._meta||typeof raw._meta!=='object')raw._meta={};var now=new Date().toISOString();Object.keys(p.weeks).forEach(function(wk){if(!raw[wk]||typeof raw[wk]!=='object')raw[wk]={};Object.keys(p.weeks[wk]).forEach(function(pl){var cur=raw[wk][pl];var inc=p.weeks[wk][pl];if(cur&&typeof cur==='object'){cur.income=inc;cur.src='file';}else{raw[wk][pl]={income:inc,src:'file'};}});var wi=(p.info&&p.info[wk])||{};raw._meta[wk]={uploadedAt:now,from:wi.from||null,to:wi.to||null,total:wi.total||0,plates:wi.plateCount||Object.keys(p.weeks[wk]).length,src:'file'};});raw._updatedAt=now;boltBrandSaveLocal(raw);window._boltBrand=boltBrandBuildIndex(raw);window._boltBrandMeta=raw._meta;try{Object.keys(p.weeks).forEach(function(wk){if(typeof autoPublish==='function')autoPublish(wk);});}catch(e){}try{if(typeof supa!=='undefined'&&supa){await supa.from('app_data').upsert({key:'boltbrand:all',value:JSON.stringify(raw)});}else{return {saved:false};}}catch(e){console.error('boltbrand save',e);return {saved:false};}return {saved:true};}
-function brandWeekBadge(wk){var idx=(window._boltBrand||{})[wk];var meta=(window._boltBrandMeta||{})[wk];var cnt=0,sum=0;if(idx){Object.keys(idx).forEach(function(pl){var o=idx[pl];var inc=(o&&o.income!=null)?o.income:0;if(inc>0){cnt++;sum+=inc;}});}var has=cnt>0||(meta&&meta.total>0);if(has){var per=(meta&&meta.from)?(' · період '+_brandFmtD(meta.from)+'–'+_brandFmtD(meta.to)):'';var upl=(meta&&meta.uploadedAt)?(' · завантажено '+_brandFmtD(meta.uploadedAt)):'';var src=(meta&&meta.src==='file')?' з файлу':'';return '<div style="background:#eaf7ee;border:1px solid #bfe6c9;color:#0a7d33;border-radius:10px;padding:9px 12px;margin:8px 0;font-size:13px;font-weight:700">✓ Брендування за цей тиждень завантажено'+src+': '+cnt+' авто · '+_bf(sum||(meta&&meta.total)||0)+' ₴'+per+upl+'</div>';}return '<div style="background:#fff6e6;border:1px solid #f0d9a8;color:#8a6100;border-radius:10px;padding:9px 12px;margin:8px 0;font-size:13px;font-weight:700">— За цей тиждень брендування ще не завантажено. Завантаж файл кнопкою вище.</div>';}
-function brandFilePick(input){var f=input&&input.files&&input.files[0];if(!f)return;var st=document.getElementById('brand-upl-status');function show(h){window._brandLastUpload=h;var e=document.getElementById('brand-upl-status');if(e)e.innerHTML=h;}show('<span style="color:var(--ink2)">Читаю файл…</span>');var rd=new FileReader();rd.onload=function(){var res;try{res=brandParseCampaignCsv(String(rd.result||''));}catch(e){show('<span style="color:#c0392b">✕ Помилка розбору файлу</span>');return;}input.value='';if(!res.ok){show('<span style="color:#c0392b">✕ '+res.err+'</span>');return;}if(!res.rowsUsed){show('<span style="color:#c0392b">✕ У файлі нема рядків «Кампанія авто». Перевір, що це саме «Звіт про кампанії».</span>');return;}show('<span style="color:var(--ink2)">Зберігаю…</span>');brandApplyUploaded(res).then(function(r){var lines=res.weekList.map(function(wk){var wi=res.info[wk]||{};var rng=wi.from?(_brandFmtD(wi.from)+'–'+_brandFmtD(wi.to)):wk;return '<div style="margin-top:3px">• Тиждень <b>'+rng+'</b> <span style="color:var(--muted)">(пн '+wk+')</span>: <b>'+(wi.plateCount||0)+' авто</b> · <b>'+_bf(wi.total||0)+' ₴</b></div>';}).join('');var okmark=(r&&r.saved)?'✓ Завантажено та збережено в памʼять':'⚠ Завантажено (лише локально — хмара недоступна)';var col=(r&&r.saved)?'#0a7d33':'#b7791f';var html='<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><div style="color:'+col+';font-weight:800">'+okmark+'</div><div style="color:var(--ink);font-weight:700;margin-top:4px">Разом: '+res.rowsUsed+' авто-кампаній · '+res.plates+' авто</div>'+lines+'</div>';show(html);if(typeof view!=='undefined'&&view==='branding'){if(window._brPeriod==='month'&&typeof renderBrandingMonth==='function'){var el=document.getElementById('branding');if(el)renderBrandingMonth(el);}else if(typeof renderBranding==='function'){renderBranding();}}});};rd.onerror=function(){show('<span style="color:#c0392b">✕ Помилка читання файлу</span>');};rd.readAsText(f,'utf-8');}
-function brandUploadBox(){return '<div style="background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:10px 0">'+'<label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--ink);color:#fff;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700"><input type="file" accept=".csv,text/csv" style="display:none" onchange="brandFilePick(this)">⬆️ Завантажити файл брендування</label>'+'<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45">Файл «Звіт про кампанії» з порталу Bolt. Беремо лише авто-брендування («Кампанія авто»), сумуємо по номеру авто й пишемо в памʼять (Supabase). Тиждень визначається автоматично.</div>'+'<div id="brand-upl-status" style="font-size:13px;font-weight:600;margin-top:8px">'+(window._brandLastUpload||'')+'</div>'+'<div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)"><button type="button" onclick="uklonRefresh(this)" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:#127a3e;color:#fff;border:none;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700;font-family:inherit">🔄 Підтягнути брендування Uklon</button><div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45">Тягне брендування Uklon напряму з API (усі тижні) і пише в памʼять. Токени не потрібні.</div><div id="uklon-upl-status" style="font-size:13px;font-weight:600;margin-top:6px">'+(window._uklonLastMsg||'')+'</div></div>'+'</div>';}
+/* Файл одного парку. Частину іншого парку не чіпаємо; повторне завантаження замінює лише свій парк за ті самі тижні. */
+async function brandApplyUploaded(p,park){
+  park=park==='rent'?'rent':'trad';var other=park==='rent'?'trad':'rent';
+  var raw=null;try{raw=await boltBrandCloudLoad();}catch(e){}
+  if(!raw||typeof raw!=='object')raw=boltBrandLocal()||{};
+  if(!raw._meta||typeof raw._meta!=='object')raw._meta={};
+  var now=new Date().toISOString(),wks=Object.keys(p.weeks);
+  /* той самий файл уже лежить в іншому парку — не подвоюємо */
+  var same=wks.filter(function(wk){var W=raw[wk]||{},f=p.weeks[wk],pl=Object.keys(f).filter(function(x){return f[x]>0;}),op=Object.keys(W).filter(function(x){return brandPart(W[x],other)>0;});
+    return pl.length>0&&pl.length===op.length&&pl.every(function(x){return W[x]&&Math.abs(brandPart(W[x],other)-f[x])<0.01;});});
+  if(same.length)return {dup:other,week:same[0]};
+  wks.forEach(function(wk){
+    if(!raw[wk]||typeof raw[wk]!=='object')raw[wk]={};var W=raw[wk],f=p.weeks[wk];
+    Object.keys(W).forEach(function(pl){var o=W[pl];if(!o||typeof o!=='object')return;var t=brandPart(o,'trad'),rn=brandPart(o,'rent');if(o.src==='file'&&f[pl]==null){if(park==='rent')rn=0;else t=0;}o.trad=t;o.rent=rn;o.income=Math.round((t+rn)*100)/100;});
+    Object.keys(f).forEach(function(pl){var o=W[pl];if(!o||typeof o!=='object')o=W[pl]={trad:0,rent:0};o[park]=Math.round(f[pl]*100)/100;o.income=Math.round((o.trad+o.rent)*100)/100;o.src='file';});
+    var wi=(p.info&&p.info[wk])||{},old=raw._meta[wk]||null,parks=(old&&old.parks)||{};
+    if(old&&!old.parks)parks.trad={uploadedAt:old.uploadedAt||null,from:old.from||null,to:old.to||null,total:old.total||0,plates:old.plates||0};
+    parks[park]={uploadedAt:now,from:wi.from||null,to:wi.to||null,total:Math.round((wi.total||0)*100)/100,plates:wi.plateCount||Object.keys(f).length};
+    raw._meta[wk]={uploadedAt:now,from:wi.from||null,to:wi.to||null,total:Math.round(((parks.trad&&parks.trad.total||0)+(parks.rent&&parks.rent.total||0))*100)/100,plates:Object.keys(W).length,src:'file',parks:parks};
+  });
+  raw._updatedAt=now;boltBrandSaveLocal(raw);window._boltBrand=boltBrandBuildIndex(raw);window._boltBrandMeta=raw._meta;
+  try{wks.forEach(function(wk){if(typeof autoPublish==='function')autoPublish(wk);});}catch(e){}
+  try{if(typeof supa==='undefined'||!supa)return {saved:false};var u=await supa.from('app_data').upsert({key:'boltbrand:all',value:JSON.stringify(raw)});if(u&&u.error){console.error('boltbrand save',u.error);return {saved:false};}}catch(e){console.error('boltbrand save',e);return {saved:false};}
+  return {saved:true};
+}
+/* Чи не переплутали парк: авто з файлу, що того тижня їздили ЛИШЕ в іншому парку, проти тих, що лише в цьому */
+function brandWrongPark(p,park){
+  var other=park==='rent'?'trad':'rent',mine=0,alien=[];
+  Object.keys(p.weeks).forEach(function(wk){
+    if(park==='rent'&&wk<RENT_SINCE){alien.push('тиждень '+_brandFmtD(wk));return;}
+    var on={trad:{},rent:{}};
+    weekKeys(wk).forEach(function(k){['trad','rent'].forEach(function(m){var H=rptHy(k,m);((H&&H.drivers)||[]).forEach(function(o){if((o.b_comp||0)>0&&o.plate_norm)on[m][o.plate_norm]=1;});});});
+    Object.keys(p.weeks[wk]).forEach(function(pl){if(!(p.weeks[wk][pl]>0))return;var n=PROC.npl(pl);if(on[park][n]&&!on[other][n])mine++;else if(on[other][n]&&!on[park][n])alien.push(pl);});
+  });
+  return alien.length>mine?alien:null;
+}
+function brandWeekParks(wk){
+  var idx=(window._boltBrand||{})[wk]||{},meta=(window._boltBrandMeta||{})[wk]||null,out={};
+  ['trad','rent'].forEach(function(k){var c=0,sm=0;Object.keys(idx).forEach(function(pl){var v=brandPart(idx[pl],k);if(v>0){c++;sm+=v;}});
+    var m=(meta&&meta.parks)?meta.parks[k]:(k==='trad'?meta:null);out[k]={cnt:c,sum:sm,meta:m||null,has:c>0||!!(m&&m.uploadedAt)};});
+  return out;
+}
+function brandWeekBadge(wk){
+  var P=brandWeekParks(wk),st='border-radius:10px;padding:9px 12px;margin:8px 0;font-size:13px;font-weight:700;';
+  return ['trad','rent'].filter(function(k){return k==='trad'||wk>=RENT_SINCE||P.rent.has;}).map(function(k){var x=P[k],m=x.meta||{};
+    if(!x.has)return '<div style="background:#fff6e6;border:1px solid #f0d9a8;color:#8a6100;'+st+'">— Bolt, '+PARK_NAMES[k].toLowerCase()+' парк: файл за цей тиждень ще не завантажено</div>';
+    return '<div style="background:#eaf7ee;border:1px solid #bfe6c9;color:#0a7d33;'+st+'">✓ Bolt, '+PARK_NAMES[k].toLowerCase()+' парк: '+x.cnt+' авто · '+_bf(x.sum)+' ₴'+(m.from?(' · період '+_brandFmtD(m.from)+'–'+_brandFmtD(m.to)):'')+(m.uploadedAt?(' · завантажено '+_brandFmtD(m.uploadedAt)):'')+'</div>';}).join('');
+}
+function brandForce(){var q=window._brandPend;window._brandPend=null;if(q)q();}
+function brandFilePick(input,park){park=park==='rent'?'rent':'trad';var pn=PARK_NAMES[park].toLowerCase()+' парк';var f=input&&input.files&&input.files[0];if(!f)return;var st=document.getElementById('brand-upl-status');function show(h){window._brandLastUpload=h;var e=document.getElementById('brand-upl-status');if(e)e.innerHTML=h;}show('<span style="color:var(--ink2)">Читаю файл…</span>');var rd=new FileReader();rd.onload=function(){var res;try{res=brandParseCampaignCsv(String(rd.result||''));}catch(e){show('<span style="color:#c0392b">✕ Помилка розбору файлу</span>');return;}input.value='';if(!res.ok){show('<span style="color:#c0392b">✕ '+res.err+'</span>');return;}if(!res.rowsUsed){show('<span style="color:#c0392b">✕ У файлі нема рядків «Кампанія авто». Перевір, що це саме «Звіт про кампанії».</span>');return;}function save(){show('<span style="color:var(--ink2)">Зберігаю…</span>');brandApplyUploaded(res,park).then(function(r){if(r&&r.dup){show('<span style="color:#c0392b">✕ Цей самий файл уже завантажено як «'+PARK_NAMES[r.dup]+'» (тиждень '+_brandFmtD(r.week)+'). Нічого не змінено. Візьми файл із кабінету іншого парку.</span>');return;}var lines=res.weekList.map(function(wk){var wi=res.info[wk]||{};var rng=wi.from?(_brandFmtD(wi.from)+'–'+_brandFmtD(wi.to)):wk;return '<div style="margin-top:3px">• Тиждень <b>'+rng+'</b> <span style="color:var(--muted)">(пн '+wk+')</span>: <b>'+(wi.plateCount||0)+' авто</b> · <b>'+_bf(wi.total||0)+' ₴</b></div>';}).join('');var okmark=(r&&r.saved)?'✓ '+PARK_NAMES[park]+' парк: завантажено та збережено':'⚠ '+PARK_NAMES[park]+' парк: завантажено лише в цьому браузері — хмара недоступна';var col=(r&&r.saved)?'#0a7d33':'#b7791f';var html='<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><div style="color:'+col+';font-weight:800">'+okmark+'</div><div style="color:var(--ink);font-weight:700;margin-top:4px">Разом: '+res.rowsUsed+' авто-кампаній · '+res.plates+' авто</div>'+lines+'</div>';show(html);if(typeof view!=='undefined'&&view==='branding'){if(window._brPeriod==='month'&&typeof renderBrandingMonth==='function'){var el=document.getElementById('branding');if(el)renderBrandingMonth(el);}else if(typeof renderBranding==='function'){renderBranding();}}});}
+  var bad=null;try{bad=brandWrongPark(res,park);}catch(e){console.error('brandWrongPark',e);}
+  if(bad){window._brandPend=save;show('<span style="color:#8a6100">⚠ Схоже, це файл іншого парку: '+rpt_esc(bad.join(', '))+' того тижня не їздили в парку «'+PARK_NAMES[park]+'». Нічого не збережено. <button type="button" onclick="brandForce()" style="border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">Усе одно завантажити</button></span>');return;}
+  save();};rd.onerror=function(){show('<span style="color:#c0392b">✕ Помилка читання файлу</span>');};rd.readAsText(f,'utf-8');}
+function brandUploadBox(){return '<div style="background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:10px 0">'+'<div style="font-size:13.5px;font-weight:700;margin-bottom:9px">Файл брендування Bolt — окремо для кожного парку</div><div style="display:flex;gap:9px;flex-wrap:wrap">'+['trad','rent'].map(function(k){return '<label class="br-upl"><input type="file" accept=".csv,text/csv" onchange="brandFilePick(this,&quot;'+k+'&quot;)">⬆️ '+PARK_NAMES[k]+' парк</label>';}).join('')+'</div>'+'<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45">Кабінет Bolt → вибери парк угорі праворуч → Фінанси → Кампанії → Завершені → Минулий тиждень → Завантажити. Традиційний — Lviv Fleet Golubkov, орендний — ФОП Голубков. Файли не затирають один одного: суми по авто додаються.</div>'+'<div id="brand-upl-status" style="font-size:13px;font-weight:600;margin-top:8px">'+(window._brandLastUpload||'')+'</div>'+'<div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)"><button type="button" onclick="uklonRefresh(this)" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:#127a3e;color:#fff;border:none;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:700;font-family:inherit">🔄 Підтягнути брендування Uklon</button><div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45">Тягне брендування Uklon напряму з API (усі тижні) і пише в памʼять. Токени не потрібні.</div><div id="uklon-upl-status" style="font-size:13px;font-weight:600;margin-top:6px">'+(window._uklonLastMsg||'')+'</div></div>'+'</div>';}
 // ===== Розділювач: частка водія від Bolt-брендування (глобальна, Supabase key=brandsplit:all) =====
 function brandSplitLocal(){try{var v=localStorage.getItem('brandsplit');return (v==null||v==='')?50:(parseFloat(v)||0);}catch(e){return 50;}}
 function brandSplitSaveLocal(p){try{(localStorage.setItem('brandsplit',String(p)),(typeof cloudSaveKV==='function')&&cloudSaveKV('brandsplit',p));}catch(e){}}
@@ -4627,7 +4685,7 @@ function brandSetOv(token,plat,val){var all=brandFixLocal();var k=brandFixKey(we
 function brandTogglePaid(token,plat){var f=brandFixGet(weekMon,token);var key=plat==='bolt'?'boltPaid':'uklonPaid';var cur=(f[key]===undefined)?true:f[key];brandFixSet(weekMon,token,defObj(key,!cur));renderBranding();}
 function brandSetNote(token,val){brandFixSet(weekMon,token,{note:val});}
 function brandToggleExclude(token){var f=brandFixGet(weekMon,token);brandFixSet(weekMon,token,{excluded:!f.excluded});renderBranding();}
-function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var bolt=_brandEff(tok,m).total;var uklon=(typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
+function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var bolt=_brandEff(tok,m).total;var uklon=(parkMode()!=='rent'&&typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
 function isLeasingDrv(token){try{var st=pctSettings()[token];if(!st)return false;var lz=parseFloat(st.lease);return !isNaN(lz)&&lz>0;}catch(e){return false;}}
 function defObj(k,v){var o={};o[k]=v;return o;}
 // ===== ТИП ВОДІЯ (авто/таксі/оренда/лізинг) — спільне, key=drvcat:all =====
@@ -4757,13 +4815,13 @@ function renderBranding(){var el=document.getElementById('branding');if(!el)retu
   var plateDrv={},plateOrders={};(A.list||[]).forEach(function(m){if(m.plate_norm){plateDrv[m.plate_norm]=m.name;plateOrders[m.plate_norm]=m.orders;}});
   var _plates={};Object.keys(boltW).forEach(function(x){_plates[x]=1;});Object.keys(uklW).forEach(function(x){_plates[x]=1;});
   var rows=Object.keys(_plates).map(function(pn){
-    var b=(boltW[pn]&&boltW[pn].income)||0;var u=(uklW[pn]&&uklW[pn].income)||0;
+    var b=boltBrandReal(weekMon,pn)||0;var u=parkMode()==='rent'?0:((uklW[pn]&&uklW[pn].income)||0);var bR=parkMode()==='trad'?0:brandPart(boltW[pn],'rent');
     var rawName=(uklW[pn]&&uklW[pn].driver)||plateDrv[pn]||'';
     var token=rawName?rpt_toks(rawName).join('|'):'';
     var excluded=(token&&typeof brandFixGet==='function')?!!(brandFixGet(weekMon,token)||{}).excluded:false;
     var ord=(uklW[pn]&&uklW[pn].orders)||(plateOrders[pn]!=null?plateOrders[pn]:0);
     var drvDisp=rawName?((typeof nameFor==='function')?nameFor(rawName):rawName):'';
-    return {plate:pn,driver:drvDisp,token:token,excluded:excluded,orders:ord,bolt:b,uklon:u,total:b+u};
+    return {plate:pn,driver:drvDisp,token:token,excluded:excluded,orders:ord,bolt:b,boltR:bR,uklon:u,total:b+u};
   }).filter(function(r){return r.total>0;});
   rows.sort(function(a,b){return b.total-a.total;});
   var sB=0,sU=0;rows.forEach(function(r){if(!r.excluded){sB+=r.bolt;sU+=r.uklon;}});
@@ -4774,7 +4832,7 @@ function renderBranding(){var el=document.getElementById('branding');if(!el)retu
     var share=r.excluded?0:r.total*pct/100;
     var op=r.excluded?' style="opacity:.4"':'';
     return '<tr'+op+'><td style="font-weight:700">'+r.plate+'</td><td>'+(r.driver||'\u2014')+exBtn+'</td><td class="r">'+r.orders+'</td>'
-      +'<td class="r">'+(r.bolt>0?_m(r.bolt)+' \u20b4':'\u2014')+'</td>'
+      +'<td class="r">'+(r.bolt>0?_m(r.bolt)+' \u20b4':'\u2014')+(r.boltR>0?'<div style="font-size:11px;color:var(--amber-tx);font-weight:600">'+(r.boltR<r.bolt-0.005?'оренда '+_m(r.boltR):'оренда')+'</div>':'')+'</td>'
       +'<td class="r">'+(r.uklon>0?_m(r.uklon)+' \u20b4':'\u2014')+'</td>'
       +'<td class="r" style="font-weight:700">'+_m(r.total)+' \u20b4</td>'
       +'<td class="r" style="font-weight:800;color:#0a7d33">'+_m(share)+' \u20b4</td></tr>';
@@ -5016,6 +5074,7 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
     var rows=M.weeks.sort(function(a,b){return a.wm<b.wm?1:-1;}).map(function(W){
       var cells='';for(var i=0;i<7;i++){var d=new Date(W.wm+'T00:00:00');d.setDate(d.getDate()+i);var dk=_wkYmd(d);var has=!!W.days[dk];cells+='<span class="cvd'+(has?' has':'')+'" title="'+DL[i]+' '+fmtd(dk)+(has?' \u2014 є дані':' \u2014 нема')+'">'+DL[i][0]+'</span>';}
       var brandTxt=W.brand?('<span class="cv-ok">✓ Bolt: '+W.brand.cnt+' авто · '+gv2(W.brand.sum)+' ₴'+(W.brand.meta&&W.brand.meta.uploadedAt?(' <span style="color:var(--muted);font-weight:600">(завантажено '+_brandFmtD(W.brand.meta.uploadedAt)+')</span>'):'')+'</span>'):'<span class="cv-no">— Bolt: брендування не завантажено</span>';
+      if(W.brand&&W.wm>=RENT_SINCE){var _bp=brandWeekParks(W.wm);brandTxt+=['trad','rent'].map(function(k){return _bp[k].has?'<span class="cv-ok">&nbsp;· '+PARK_NAMES[k].toLowerCase()+' '+gv2(_bp[k].sum)+' ₴</span>':'<span class="cv-no">— Bolt, '+PARK_NAMES[k].toLowerCase()+' парк: не завантажено</span>';}).join('');}
       var uklonTxt=W.uklon?('<span class="cv-ok">✓ Uklon: '+W.uklon.cnt+' авто · '+gv2(W.uklon.sum)+' ₴</span>'):'<span class="cv-no">— Uklon: брендування не завантажено</span>';
       var rng=fmtd(W.wm)+'–'+fmtd(wkEnd(W.wm));
       return '<div class="cv-wk"><div class="cv-h">Тиждень '+rng+' <span class="cv-cnt">\u00b7 дані '+W.dayCount+'/7 днів</span></div><div class="cv-days">'+cells+'</div><div class="cv-brand">'+brandTxt+uklonTxt+'</div></div>';
@@ -5025,8 +5084,8 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
   }).join('');
   el.innerHTML='<h1>📦 <span class="accent">Завантажено</span></h1><p class="sub">Що є в системі — по місяцях і тижнях (пн–нд). Зелені клітинки — дні зі щоденними даними; під ними — брендування за тиждень.</p>'+body;
 }
-var APP_BUILD_N=117;
-var APP_BUILD='збірка 22.12 · v'+APP_BUILD_N;
+var APP_BUILD_N=118;
+var APP_BUILD='збірка 28.12 · v'+APP_BUILD_N;
 async function versionCheck(){if(typeof supa==='undefined'||!supa)return;try{
   var r=await supa.from('app_data').select('value').eq('key','kv:appbuild').maybeSingle();
   var cv=(r&&r.data&&r.data.value!=null)?r.data.value:0;var cloudN=parseInt((typeof cv==='object'&&cv)?(cv.n||0):cv)||0;

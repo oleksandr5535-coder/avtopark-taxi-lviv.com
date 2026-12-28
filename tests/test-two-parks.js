@@ -171,6 +171,27 @@ function ev(w, code) { return w.eval(code); }
   const p = n => PUB.filter(r => r.driver_id === n && r.day === D1)[0];
   check('кабінет водіїв: Олег 375, орендного Андрія немає', p('d2') && p('d2').bolt_net === 375 && !p('d3'), JSON.stringify(PUB));
 
+  console.log('Файли брендування двох парків');
+  const csv = rows => 'Застосовується до,Назва,Початок,Кінець,Номерний знак,Зароблені гроші|₴\n' + rows.map(([p, m]) => `Кампанія авто,Отримуйте додатково,2026-10-26 00:00,2026-11-01 23:59,${p},"${m}"`).join('\n');
+  const W2 = '2026-10-26', brand = async (park, rows) => { w.__csv = csv(rows); ev(w, "window.__p=brandParseCampaignCsv(window.__csv)"); return ev(w, `brandApplyUploaded(window.__p,'${park}')`); };
+  const bb = () => JSON.parse(ev(w, `JSON.stringify(['all','trad','rent'].map(function(m){return ['BC1111AA','BC2222BB','BC3333CC'].map(function(p){return boltBrandReal('${W2}',p,m)||0})}))`));
+  ev(w, "RENT_SINCE='2026-10-26';weekMon='" + W2 + "'");
+  let u = await brand('trad', [['BC1111AA', '1000.50'], ['BC2222BB', '500']]);
+  const c0 = () => { const v = CLOUD.get('boltbrand:all'); return typeof v === 'string' ? JSON.parse(v) : v; };
+  await brand('rent', [['BC2222BB', '300'], ['BC3333CC', '700']]);
+  check('авто в обох файлах: 500 + 300 = 800, а не затирання', JSON.stringify(bb()) === JSON.stringify([[1000.5, 800, 700], [1000.5, 500, 0], [0, 300, 700]]), JSON.stringify(bb()));
+  check('у хмарі обидва парки', c0()._meta[W2].parks.trad.total === 1500.5 && c0()._meta[W2].parks.rent.total === 1000 && c0()[W2].BC2222BB.income === 800, JSON.stringify(c0()));
+  await brand('trad', [['BC1111AA', '1100']]);
+  check('повторний файл традиційного замінює лише традиційний', JSON.stringify(bb()) === JSON.stringify([[1100, 300, 700], [1100, 0, 0], [0, 300, 700]]), JSON.stringify(bb()));
+  u = await brand('trad', [['BC2222BB', '300'], ['BC3333CC', '700']]);
+  check('той самий файл в інший парк — відмова, нічого не змінено', u.dup === 'rent' && bb()[0][0] === 1100, JSON.stringify(u));
+  ev(w, "window.__p=brandParseCampaignCsv(window.__csv)"); check('переплутаний парк розпізнано', ev(w, "JSON.stringify(brandWrongPark({weeks:{'2026-10-26':{BC3333CC:700}}},'trad'))") === '["BC3333CC"]' && ev(w, "brandWrongPark({weeks:{'2026-10-26':{BC3333CC:700}}},'rent')") === null);
+  ev(w, "showView('branding')"); await sleep(100);
+  const bh = ev(w, "document.getElementById('branding').textContent");
+  check('екран: дві кнопки, обидві плашки, разом 2 100', /Традиційний парк/.test(bh) && /Орендний парк/.test(bh) && /Bolt, традиційний парк: 1 авто/.test(bh) && /Bolt, орендний парк: 2 авто/.test(bh) && /2.100,00/.test(bh), bh.slice(0, 900));
+  PUB.length = 0;
+  ev(w, "window._boltBrand['2026-09-07']={BC1111AA:{income:900,src:'file'}}"); check('старі тижні без позначки — традиційний', ev(w, "boltBrandReal('2026-09-07','BC1111AA','trad')") === 900 && ev(w, "boltBrandReal('2026-09-07','BC1111AA','rent')") === 0);
+
   console.log('Збої');
   BAD.rent = true; await day(D1); await sleep(2600);
   let st = ev(w, "document.getElementById('boltStat').textContent");
