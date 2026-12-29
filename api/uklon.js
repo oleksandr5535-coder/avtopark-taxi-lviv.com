@@ -70,6 +70,13 @@ const PROD = {
   delivery:'Доставка',
 };
 
+// Uklon переніс тип із vehicle.productType у product_type самого замовлення (стара назва — про запас)
+function productOf(o) {
+  const v = (o && o.vehicle) || {};
+  const raw = o.product_type || o.productType || v.productType || v.product_type || '';
+  return PROD[normCode(raw)] || String(raw).trim();   // невідомий тип показуємо як є
+}
+
 // метод отримання замовлення -> укр. підпис (як у порталі: «Швидкий пошук», «Ланцюжок», …)
 const UMETHOD = {
   fast:'Швидкий пошук', fastsearch:'Швидкий пошук', fastorder:'Швидкий пошук', instant:'Швидкий пошук', search:'Швидкий пошук', regular:'Швидкий пошук', usual:'Швидкий пошук', standard:'Швидкий пошук', quick:'Швидкий пошук',
@@ -171,7 +178,7 @@ function ordersToTrips(items) {
       'Держ номер авто': _plate || '',
       'Подача': o.pickupTime ? fmtDate(o.pickupTime) : '',
       'Статус': stMap(o.status),
-      'Тип продукту': PROD[(veh.productType || '').toLowerCase()] || veh.productType || '',
+      'Тип продукту': productOf(o),
       'Метод': methodOf(o),
       'Доїзд хв': deadheadMin,
       'Тип оплати': payMap(pay.feeType || pay.paymentType),

@@ -2677,6 +2677,8 @@ function parkParts(P,mode){
     uklon_agg:(P.uklon_agg||[]).filter(want),uklon_trips:(P.uklon_trips||[]).filter(want),
     wialon_trips_rows:(P.wialon_trips_rows||[]).filter(gps),wialon_stops_rows:(P.wialon_stops_rows||[]).filter(gps)};
 }
+/* Bolt інколи віддає поїздку на 11 000+ км за 200 ₴ (збій GPS). Такі км не рахуємо, поїздку й гроші лишаємо */
+function boltKm(r){var k=F(r['Відстань|км']);if(k<=200)return k;var p=Object.keys(r).find(function(x){return x.indexOf('Ціна поїздки')===0;});return F(r[p])/k<2?0:k;}
 function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?dayCut:300;
   // parts: {bolt_income:[], bolt_hist:[], uklon_agg:[], uklon_trips:[], wialon_trips_rows:[], wialon_stops_rows:[]}
   const D=new Map();const priceFare=new Array(24).fill(0),priceKm=new Array(24).fill(0);const dateCount={};
@@ -2708,13 +2710,13 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
     if(s==='Завершено'||s==='Водій відмінив'||s==='Водій не відповів')d.b_offer++;
     if(mn!=null)d.times.push(mn);
     const kk=Object.keys(r);const fk=kk.find(x=>x.indexOf('Ціна поїздки')===0);
-    if(r['Парк']==='rent'){d._rSeen=1;if(s==='Завершено'){d._rComp=(d._rComp||0)+1;d._rKm=(d._rKm||0)+F(r['Відстань|км']);}}else d._tSeen=1;
-    if(s==='Завершено'){d.b_comp++;d.b_km=(d.b_km||0)+F(r['Відстань|км']);d.b_min+=F(r['Тривалість поїздки (мінімум)']);if(mn!=null)d.hourly[Math.floor(mn/60)]++;
+    if(r['Парк']==='rent'){d._rSeen=1;if(s==='Завершено'){d._rComp=(d._rComp||0)+1;d._rKm=(d._rKm||0)+boltKm(r);}}else d._tSeen=1;
+    if(s==='Завершено'){d.b_comp++;d.b_km=(d.b_km||0)+boltKm(r);d.b_min+=F(r['Тривалість поїздки (мінімум)']);if(mn!=null)d.hourly[Math.floor(mn/60)]++;
       const ti=tier(r['Категорія']);d.tier[ti]++;var _cn=(r['Категорія']||'—').trim()||'—';d.cats[_cn]=(d.cats[_cn]||0)+1;
       const arr=r['Прибуття до місця посадки'];const am=arr&&arr.length>=5?tmin(arr.slice(-5)):null;
       if(am!=null&&mn!=null){let dm=am-mn;if(dm<0)dm+=1440;if(dm>=0&&dm<=30){d.dmSum+=dm;d.dmN++;}}
       const pw=F(r['Тривалість посадки (мінімум)']);if(pw>0&&pw<60){d.pwSum+=pw;d.pwN++;}
-      const dk=F(r['Відстань|км']);if(mn!=null&&dk>0){const h=Math.floor(mn/60);priceFare[h]+=F(r[fk]);priceKm[h]+=dk;}
+      const dk=boltKm(r);if(mn!=null&&dk>0){const h=Math.floor(mn/60);priceFare[h]+=F(r[fk]);priceKm[h]+=dk;}
       d.trips.push({rent:r['Парк']==='rent'?1:undefined,t:t||'',plat:'Bolt',km:dk,fare:F(r[fk]),st:'ok',pay:payClass(r['Спосіб оплати']),tier:ti,cat:(r['Категорія']||'').trim()});}
     else if(s==='Водій відмінив'){d.b_cancel++;if(t)d.trips.push({t,plat:'Bolt',km:0,fare:0,st:'cancel',cat:(r['Категорія']||'').trim()});}
     else if(s==='Водій не відповів'){d.b_noans++;}});
@@ -5097,7 +5099,7 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
   }).join('');
   el.innerHTML='<h1>📦 <span class="accent">Завантажено</span></h1><p class="sub">Що є в системі — по місяцях і тижнях (пн–нд). Зелені клітинки — дні зі щоденними даними; під ними — брендування за тиждень.</p>'+body;
 }
-var APP_BUILD_N=120;
+var APP_BUILD_N=121;
 var APP_BUILD='збірка 29.12 · v'+APP_BUILD_N;
 async function versionCheck(){if(typeof supa==='undefined'||!supa)return;try{
   var r=await supa.from('app_data').select('value').eq('key','kv:appbuild').maybeSingle();
