@@ -265,9 +265,9 @@ function ev(w, code) { return w.eval(code); }
   deny = 0; j = await call('bolt-status.js', {}); check('статус: обидва парки', j.drivers.map(d => d.park).sort().join() === 'rent,trad');
   console.log('Сервер /api/uklon');
   const E = process.env; E.UKLON_CLIENT_ID = 'a'; E.UKLON_CLIENT_SECRET = 'a'; E.UKLON_FLEET_ID = 'F1';
-  let fleets = [{ id: 'F1', fleet_type: 'Commercial' }, { id: 'F2', name: 'Оренда', fleet_type: 'Rental' }], deny2 = '';
+  const F12 = [{ id: 'F1', fleet_type: 'Commercial' }, { id: 'F2', name: 'Оренда', fleet_type: 'Rental' }]; let fleets = [F12[0]], deny2 = '', badKey = false, tk = '';
   global.fetch = async (u, o) => { u = String(u); let j = {}, okk = true; const F = (u.match(/F\d/) || [])[0];
-    if (/api\/auth/.test(u)) j = { access_token: 't' }; else if (/account\/fleets/.test(u)) j = { items: fleets };
+    if (/api\/auth/.test(u)) { tk = /client_id=b/.test(o.body) ? 'b' : 'a'; j = badKey && tk === 'b' ? { message: 'api_key_incorrect' } : { access_token: 't' }; } else if (/account\/fleets/.test(u)) j = { items: tk === 'b' ? F12 : fleets };
     else if (F === deny2) { okk = false; j = { message: 'Forbidden' }; }
     else if (/drivers-orders/.test(u)) j = { items: [{ driver: { id: F, first_name: 'В' + F, last_name: 'П' }, total_orders_count: 1, profit: { total: { amount: 10000 }, order: { amount: 13000 } } }] };
     else if (/fleets\/orders/.test(u)) j = { items: [{ status: 'completed', driver: { fullName: 'В' + F + ' П' }, vehicle: { licencePlate: 'P' + F }, payment: {} }] };
@@ -277,7 +277,10 @@ function ev(w, code) { return w.eval(code); }
     else if (/calculations/.test(u)) j = { items: [{ vehicle: { license_plate: 'PX' }, bonus: { value: F === 'F1' ? 1250 : 750 }, driver: {} }] };
     return { ok: okk, status: okk ? 200 : 403, json: async () => j, text: async () => JSON.stringify(j) }; };
   j = await call('uklon.js', { date: D1 });
-  check('без ключів орендного — як раніше, один парк без позначок', j.ok && j.count_drivers === 1 && !j.parks.rent && !('Парк' in j.uklon_agg[0]), JSON.stringify(j));
+  check('орендного парку немає — як раніше, один парк без позначок', j.ok && j.count_drivers === 1 && !j.parks.rent && !('Парк' in j.uklon_agg[0]), JSON.stringify(j));
+  fleets = F12; E.UKLON_RENT_CLIENT_ID = 'b'; E.UKLON_RENT_CLIENT_SECRET = 'b'; badKey = true;
+  j = await call('uklon.js', { date: D1 }); check('старий ключ бачить обидва парки: невірні нові ключі не заважають', j.parks.rent.ok && j.count_drivers === 2, JSON.stringify(j.parks));
+  fleets = [F12[0]]; badKey = false;
   E.UKLON_RENT_CLIENT_ID = 'b'; E.UKLON_RENT_CLIENT_SECRET = 'b';
   j = await call('uklon.js', { date: D1 });
   check('два акаунти: номер орендного парку знайдено сам, рядки позначені', j.uklon_agg.map(x => (x['Парк'] || 'trad') + x['Разом, грн']).join() === 'trad100.00,rent100.00' && j.uklon_trips[1]['Держ номер авто'] === 'PF2', JSON.stringify(j));
@@ -286,6 +289,6 @@ function ev(w, code) { return w.eval(code); }
   j = await call('uklon-status.js', {}); check('статус: обидва', j.drivers.map(d => d.park).join() === 'trad,rent', JSON.stringify(j));
   j = await call('uklon-branding.js', { weeks: '1' }); const cx = Object.values(j.weeks)[0].cars.PX; check('брендування: 1250 + 750 = 2000', cx.income === 2000 && cx.trad === 1250 && cx.rent === 750, JSON.stringify(j));
   deny2 = 'F2'; j = await call('uklon.js', { date: D1 }); check('відмова в орендному: традиційний працює', j.ok && j.count_drivers === 1 && /403/.test(j.parks.rent.error), JSON.stringify(j.parks));
-  deny2 = ''; fleets = [{ id: 'F1', fleet_type: 'Commercial' }]; j = await call('uklon.js', { date: D1 }); check('ключі від того самого парку — не подвоюємо', j.count_drivers === 1 && !j.parks.rent.ok, JSON.stringify(j.parks));
+  deny2 = ''; badKey = true; j = await call('uklon.js', { date: D1 }); check('старий ключ не бачить орендного, а новий невірний: традиційний працює, причину видно', j.count_drivers === 1 && /api_key_incorrect/.test(j.parks.rent.error), JSON.stringify(j.parks));
   console.log(`\nРезультат: ${pass} пройдено, ${fail} не пройдено`); w.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

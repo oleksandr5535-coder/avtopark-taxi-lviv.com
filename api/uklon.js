@@ -249,17 +249,18 @@ export default async function handler(req, res) {
     if (req.query && req.query.fleets) {
       const out = {};
       for (const p of uklonParks()) {
-        try { const o = await openPark(p); out[p.park] = { ok: true, using: o.fleetId, fleets: await accountFleets(o.H) }; }
+        try { const o = await openPark(p); if (!o) continue; out[p.park] = { ok: true, using: o.fleetId, via: o.via, fleets: await accountFleets(o.H) }; }
         catch (e) { out[p.park] = { ok: false, error: e.message }; }
       }
-      res.status(200).send(JSON.stringify({ ok: true, rent_keys: !!out.rent, accounts: out }, null, 2));
+      res.status(200).send(JSON.stringify({ ok: true, accounts: out }, null, 2));
       return;
     }
 
     // Діагностика: /api/uklon?date=YYYY-MM-DD&debug=1 -> повертає ЛИШЕ сире перше замовлення
     // (без сотень поїздок), щоб знайти точну назву поля з методом («Швидкий пошук», «Ланцюжок»…).
     if (req.query && (req.query.debug === '1' || req.query.debug === 'true')) {
-      const { H, fleetId } = await openPark(uklonParks(only)[0]);
+      const { H, fleetId } = (await openPark(uklonParks(only)[0])) || {};
+      if (!fleetId) throw new Error('Орендного парку Uklon немає');
       const ordItemsD = await fetchAllOrders(fleetId, from, to, H);
       const sample = ordItemsD.find(o => (o.status || '').toLowerCase() === 'completed') || ordItemsD[0] || null;
       res.status(200).send(JSON.stringify({

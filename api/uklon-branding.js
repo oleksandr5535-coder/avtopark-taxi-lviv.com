@@ -65,7 +65,8 @@ export default async function handler(req, res) {
     // ?probe=1 — діагностика: що Uklon реально віддає по брендуванню авто
     // (сирі поля програм/періодів/нарахувань + кандидатні адреси зі статусами авто)
     if (q.probe) {
-      const { H, fleetId } = await openPark(uklonParks(q.park)[0]);
+      const { H, fleetId } = (await openPark(uklonParks(q.park)[0])) || {};
+      if (!fleetId) throw new Error('Орендного парку Uklon немає');
       const out = { ok: true, probe: true };
       try { out.programs_raw = await getJSON(BASE + '/api/bonuses/fleet-branding-bonus-programs/' + fleetId, H); }
       catch (e) { out.programs_err = String(e && e.message); }
