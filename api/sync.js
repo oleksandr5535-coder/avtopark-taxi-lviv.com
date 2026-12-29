@@ -223,7 +223,7 @@ function kyivNow() {
 const prevDay = d => new Date(Date.parse(d + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
 
 async function syncDay(date, ctx, dry) {
-  const [bj, uj] = await Promise.all([callHandler(boltHandler, { date, park: 'trad' }), callHandler(uklonHandler, { date })]);
+  const [bj, uj] = await Promise.all([callHandler(boltHandler, { date, park: 'trad' }), callHandler(uklonHandler, { date, park: 'trad' })]);
   const res = { date, bolt: bj.ok === false ? ('помилка: ' + bj.error) : 'ok', uklon: uj.ok === false ? ('помилка: ' + uj.error) : 'ok' };
   // якщо платформа не відповіла — цей день пропускаємо, щоб не затерти старі цифри нулями
   if (bj.ok === false || uj.ok === false) { res.skipped = true; return res; }

@@ -14,6 +14,7 @@ const CLOUD = new Map();
 const FAIL = { upsert: false, select: false };
 const PLATES = ['ВС1111АА', 'ВС2222ВВ'];
 const BAD = { trad: false, rent: false };
+const U = { on: false, trad: true, rent: true };
 const PUB = [], PV = []; const _ce = console.error; console.error = (...a) => { if (a[0] === 'parkView' || a[0] === 'parkBar') PV.push(String(a[1])); else _ce(...a); };
 const NAMES = ['Іван Петренко', 'Олег Коваль'];
 
@@ -69,6 +70,17 @@ function apiFor(url) {
     const trad = BAD.trad ? [] : [...mk('trad', NAMES[0], PLATES[0], 5, 100, 0), ...mk('trad', NAMES[1], PLATES[1], 5, 100, 0)];
     const rent = BAD.rent || date < '2026-10-20' ? [] : [...mk('rent', 'Андрій Орендний', 'ВС3333СС', 4, 200, 0), ...mk('rent', NAMES[1], PLATES[1], 2, 200, 6)];
     return { ok: true, parks: { trad: { ok: !BAD.trad, error: 'збій' }, rent: { ok: !BAD.rent, error: 'Bolt 498810 COMPANY_NOT_ALLOWED' } }, orders: { orders: trad.concat(rent) } };
+  }
+  if (url.startsWith('/api/uklon') && U.on) {
+    const row = (park, n, o, net) => Object.assign(park === 'rent' ? { 'Парк': 'rent' } : {}, { 'Водій': n, 'Кількість замовлень': String(o), 'Разом, грн': String(net), 'Вартість (Вся), грн': String(net * 4 / 3), 'Вартість готівкою, грн': '50', 'Час онлайн, год': '', 'Тривалість замовлень, год': '1' });
+    const trip = (park, n, pl) => Object.assign(park === 'rent' ? { 'Парк': 'rent' } : {}, { 'Водій': n, 'Держ номер авто': pl, 'Подача': date.split('-').reverse().join('.') + ' 15:00', 'Статус': 'Виконано', 'Тип оплати': 'Готівка', 'Відст. за маршрутом, км': '5', 'Вартість замовлення, грн': '100' });
+    if (url.startsWith('/api/uklon-status')) return { ok: true, parks: { trad: { ok: true }, rent: { ok: true } }, drivers: [{ park: 'trad', car: 'BC5555EE', driver: 'Юрій Уклонський', label: 'Офлайн', dot: '', group: 'offline' }, { park: 'rent', car: 'BC5555EE', driver: 'Юрій Уклонський', label: 'Вільний', dot: '', group: 'free' }] };
+    if (url.startsWith('/api/uklon-branding')) return U.rent ? { ok: true, parks: { trad: { ok: true }, rent: { ok: true } }, weeks: { '2026-10-26': { total: 3000, cars: { BC1111AA: { income: 2000, trad: 1250, rent: 750, orders: 100 }, BC5555EE: { income: 1000, trad: 0, rent: 1000, orders: 90 } } } } }
+      : { ok: true, parks: { trad: { ok: true }, rent: { ok: false, error: '401' } }, weeks: { '2026-10-26': { total: 1500, cars: { BC1111AA: { income: 1500, trad: 1500, rent: 0, orders: 110 } } } } };
+    // trad: Іван 300, Олег 300; rent: Олег ще 200, Юрій 900
+    const T = U.trad ? { a: NAMES.map(n => row('trad', n, 2, 300)), t: NAMES.map((n, i) => trip('trad', n, PLATES[i])) } : { a: [], t: [] };
+    const R = U.rent ? { a: [row('rent', NAMES[1], 1, 200), row('rent', 'Юрій Уклонський', 6, 900)], t: [trip('rent', NAMES[1], PLATES[1]), trip('rent', 'Юрій Уклонський', 'ВС5555ЕЕ')] } : { a: [], t: [] };
+    return { ok: true, parks: { trad: { ok: U.trad, error: 'збій', orders: 4 }, rent: { ok: U.rent, error: '401 Unauthorized', orders: 7 } }, count_orders: 11, uklon_agg: T.a.concat(R.a), uklon_trips: T.t.concat(R.t) };
   }
   if (url.startsWith('/api/uklon')) return { ok: true, count_orders: 2, uklon_agg: NAMES.map(n => ({ 'Водій': n, 'Кількість замовлень': '2', 'Разом, грн': '300', 'Вартість (Вся), грн': '400', 'Час онлайн, год': '5', 'Тривалість замовлень, год': '1' })), uklon_trips: [] };
   if (url.startsWith('/api/wialon')) {
@@ -206,6 +218,33 @@ function ev(w, code) { return w.eval(code); }
   check('полегшений день: ті самі суми по парках', net(D2, 'all') === 2250 && net(D2, 'trad') === 1350 && net(D2, 'rent') === 900, [net(D2, 'all'), net(D2, 'trad'), net(D2, 'rent')].join());
   check('без помилок JS і без запасного режиму фільтра', !s.errs.length && !PV.length, s.errs.concat(PV).join(' | '));
 
+  console.log('Два акаунти Uklon');
+  U.on = true; const D3 = '2026-10-29'; await day(D3);
+  st = ev(w, "document.getElementById('boltStat').textContent");
+  check('суми: Усі 750+900 Bolt + 600+1100 Uklon; трад 1350; оренда 2000', net(D3, 'all') === 3350 && net(D3, 'trad') === 1350 && net(D3, 'rent') === 2000, [net(D3, 'all'), net(D3, 'trad'), net(D3, 'rent')].join() + ' ' + st);
+  const o3 = JSON.parse(drv(D3, 'all', 'Олег')), y3 = JSON.parse(drv(D3, 'all', 'Юрій'));
+  check('Олег у двох парках Uklon: 300 + 200, один рядок', o3.u_net === 500 && o3.u_orders === 3 && o3.rp.net === 500 && o3.rp.u_net === 200 && o3.park === 'both', JSON.stringify(o3.rp));
+  check('Юрій лише в орендному Uklon', y3.park === 'rent' && y3.rp.net === 900 && y3.plate_norm === 'BC5555EE', JSON.stringify([y3.park, y3.rp, y3.plate_norm]));
+  ev(w, "rptMode='range';rptFrom='" + D3 + "';rptTo='" + D3 + "';rptDrvKeys=[rpt_toks('Олег Коваль').join('|')];renderReportOut()");
+  const p3 = JSON.parse(ev(w, 'JSON.stringify(window._pctData)'));
+  check('виплата Олегу: 375 Bolt + 300 Uklon, без орендних', p3.net === 675 && p3.uOrd === 2 && p3.bComp === 5, JSON.stringify(p3));
+  PUB.length = 0; await ev(w, "publishWeekCore('2026-10-26')");
+  check('кабінет водіїв: Uklon Олега 300', PUB.some(r => r.driver_id === 'd2' && r.day === D3 && r.uklon_net === 300), JSON.stringify(PUB.filter(r => r.day === D3)));
+  U.rent = false; await day(D3); await sleep(300); st = ev(w, "document.getElementById('boltStat').textContent");
+  check('орендний Uklon не відповів: цифри лишились + попередження', net(D3, 'rent') === 2000 && /Uklon: орендний парк не відповів/.test(st), net(D3, 'rent') + ' ' + st);
+  U.rent = true; U.trad = false; await day(D3); await sleep(300); st = ev(w, "document.getElementById('boltStat').textContent");
+  check('традиційний Uklon не відповів: цифри лишились', net(D3, 'trad') === 1350 && /Uklon: традиційний парк не відповів/.test(st), net(D3, 'trad') + ' ' + st); U.trad = true;
+  ev(w, "DAYS['" + D3 + "']=_stripDay(DAYS['" + D3 + "'])");
+  check('полегшений день: ті самі суми', net(D3, 'all') === 3350 && net(D3, 'trad') === 1350 && net(D3, 'rent') === 2000, [net(D3, 'all'), net(D3, 'trad'), net(D3, 'rent')].join());
+  ev(w, "window._park='rent';showView('status')"); await sleep(400);
+  check('статус: авто в обох парках видно в орендному, де водій на лінії', ev(w, "/BC5555EE[\\s\\S]*Вільний/.test(document.getElementById('status').innerHTML)")); ev(w, "window._park='all'");
+  await ev(w, 'uklonRefresh()');
+  const ub = (p, m) => ev(w, `uklonBrandReal('2026-10-26','${p}','${m}')`);
+  check('брендування Uklon: 2000 разом, у кабінет водія лише 1250', ub('BC1111AA', 'all') === 2000 && ub('BC1111AA', 'trad') === 1250 && ub('BC5555EE', 'trad') === 0);
+  U.rent = false; await ev(w, 'uklonRefresh()');
+  check('орендний не відповів: його брендування лишилось (1500+750, 1000)', ub('BC1111AA', 'all') === 2250 && ub('BC5555EE', 'rent') === 1000, [ub('BC1111AA', 'all'), ub('BC5555EE', 'rent')].join()); U.rent = true;
+  check('без помилок JS', !s.errs.length && !PV.length, s.errs.concat(PV).join(' | '));
+
   console.log('Сервер /api/bolt');
   const os = require('os'), path = require('path'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'api-'));
   fs.writeFileSync(tmp + '/package.json', '{"type":"module"}');
@@ -224,5 +263,29 @@ function ev(w, code) { return w.eval(code); }
   deny = 387814; j = await call('bolt.js', { date: D1 }); check('немає доступу до орендного: традиційний працює, причина в parks', j.ok && j.orders.orders.length === 1 && /498810/.test(j.parks.rent.error));
   j = await call('bolt-status.js', {}); check('статус: те саме', j.ok && j.drivers.length === 1 && !j.parks.rent.ok);
   deny = 0; j = await call('bolt-status.js', {}); check('статус: обидва парки', j.drivers.map(d => d.park).sort().join() === 'rent,trad');
+  console.log('Сервер /api/uklon');
+  const E = process.env; E.UKLON_CLIENT_ID = 'a'; E.UKLON_CLIENT_SECRET = 'a'; E.UKLON_FLEET_ID = 'F1';
+  let fleets = [{ id: 'F1', fleet_type: 'Commercial' }, { id: 'F2', name: 'Оренда', fleet_type: 'Rental' }], deny2 = '';
+  global.fetch = async (u, o) => { u = String(u); let j = {}, okk = true; const F = (u.match(/F\d/) || [])[0];
+    if (/api\/auth/.test(u)) j = { access_token: 't' }; else if (/account\/fleets/.test(u)) j = { items: fleets };
+    else if (F === deny2) { okk = false; j = { message: 'Forbidden' }; }
+    else if (/drivers-orders/.test(u)) j = { items: [{ driver: { id: F, first_name: 'В' + F, last_name: 'П' }, total_orders_count: 1, profit: { total: { amount: 10000 }, order: { amount: 13000 } } }] };
+    else if (/fleets\/orders/.test(u)) j = { items: [{ status: 'completed', driver: { fullName: 'В' + F + ' П' }, vehicle: { licencePlate: 'P' + F }, payment: {} }] };
+    else if (/geolocation/.test(u)) j = { items: [{ status: 'Active', vehicle: { license_plate: 'P' + F }, driver: {} }] };
+    else if (/bonus-programs/.test(u)) j = [{ id: 'p', name: 'Б', status: 'active' }];
+    else if (/branding-periods/.test(u)) j = [{ calculation_id: 'c', period: { range: [1792962000, 1793566799] } }];
+    else if (/calculations/.test(u)) j = { items: [{ vehicle: { license_plate: 'PX' }, bonus: { value: F === 'F1' ? 1250 : 750 }, driver: {} }] };
+    return { ok: okk, status: okk ? 200 : 403, json: async () => j, text: async () => JSON.stringify(j) }; };
+  j = await call('uklon.js', { date: D1 });
+  check('без ключів орендного — як раніше, один парк без позначок', j.ok && j.count_drivers === 1 && !j.parks.rent && !('Парк' in j.uklon_agg[0]), JSON.stringify(j));
+  E.UKLON_RENT_CLIENT_ID = 'b'; E.UKLON_RENT_CLIENT_SECRET = 'b';
+  j = await call('uklon.js', { date: D1 });
+  check('два акаунти: номер орендного парку знайдено сам, рядки позначені', j.uklon_agg.map(x => (x['Парк'] || 'trad') + x['Разом, грн']).join() === 'trad100.00,rent100.00' && j.uklon_trips[1]['Держ номер авто'] === 'PF2', JSON.stringify(j));
+  j = await call('uklon.js', { date: D1, park: 'trad' }); check('?park=trad (кабінет водіїв) — лише традиційний', j.count_drivers === 1 && !j.parks.rent);
+  j = await call('uklon.js', { fleets: '1' }); check('?fleets=1 показує тип парку', j.accounts.rent.using === 'F2' && j.accounts.rent.fleets[1].type === 'Rental');
+  j = await call('uklon-status.js', {}); check('статус: обидва', j.drivers.map(d => d.park).join() === 'trad,rent', JSON.stringify(j));
+  j = await call('uklon-branding.js', { weeks: '1' }); const cx = Object.values(j.weeks)[0].cars.PX; check('брендування: 1250 + 750 = 2000', cx.income === 2000 && cx.trad === 1250 && cx.rent === 750, JSON.stringify(j));
+  deny2 = 'F2'; j = await call('uklon.js', { date: D1 }); check('відмова в орендному: традиційний працює', j.ok && j.count_drivers === 1 && /403/.test(j.parks.rent.error), JSON.stringify(j.parks));
+  deny2 = ''; fleets = [{ id: 'F1', fleet_type: 'Commercial' }]; j = await call('uklon.js', { date: D1 }); check('ключі від того самого парку — не подвоюємо', j.count_drivers === 1 && !j.parks.rent.ok, JSON.stringify(j.parks));
   console.log(`\nРезультат: ${pass} пройдено, ${fail} не пройдено`); w.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

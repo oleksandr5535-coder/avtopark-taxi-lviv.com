@@ -2,18 +2,7 @@
 // auth -> report-by-orders (uklon_agg) + orders з cursor (uklon_trips)
 // Змінні оточення: UKLON_CLIENT_ID, UKLON_CLIENT_SECRET, UKLON_FLEET_ID
 
-const BASE = 'https://fleets-public-api.uklon.com.ua';
 
-async function auth(id, secret) {
-  const r = await fetch(BASE + '/api/auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString(),
-  });
-  const j = await r.json();
-  if (!j.access_token) throw new Error('Токен Uklon не отримано: ' + JSON.stringify(j).slice(0, 150));
-  return j.access_token;
-}
 
 /* Пошук імені водія й номера авто. Винесено на верхній рівень, щоб
    ними могла користуватись і діагностика: Uklon міняє назви полів
@@ -199,6 +188,7 @@ async function fetchAllOrders(fleetId, from, to, H) {
     let url = BASE + '/api/fleets/orders?fleetId=' + fleetId + '&from=' + from + '&to=' + to + '&limit=100';
     if (cursor) url += '&cursor=' + encodeURIComponent(cursor);
     const r = await fetch(url, { headers: H });
+    if (!r.ok) throw new Error('Uklon, поїздки: ' + r.status + ' ' + (await r.text()).slice(0, 120));
     const j = await r.json();
     const items = (j && j.items) ? j.items : [];
     all.push(...items);
@@ -219,6 +209,7 @@ async function fetchAllReport(fleetId, from, to, H) {
     if (cursor) url += '&cursor=' + encodeURIComponent(cursor);
     else if (useOffset) url += '&offset=' + offset;
     const r = await fetch(url, { headers: H });
+    if (!r.ok) throw new Error('Uklon, звіт: ' + r.status + ' ' + (await r.text()).slice(0, 120));
     const j = await r.json();
     const items = (j && j.items) ? j.items : [];
     let added = 0;
@@ -238,14 +229,13 @@ async function fetchAllReport(fleetId, from, to, H) {
 }
 
 import { requireStaff } from './_auth.js';
+import { BASE, openPark, uklonParks, accountFleets, eachPark } from './_uklon.js';
 import { kyivDayRange } from './_day.js';
 export default async function handler(req, res) {
   if (!(await requireStaff(req, res))) return;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   try {
-    const id = process.env.UKLON_CLIENT_ID, secret = process.env.UKLON_CLIENT_SECRET, fleetId = process.env.UKLON_FLEET_ID;
-    if (!id || !secret) throw new Error('Немає UKLON_CLIENT_ID / UKLON_CLIENT_SECRET');
-    if (!fleetId) throw new Error('Немає UKLON_FLEET_ID');
+    const only = req.query && req.query.park;   // ?park=trad | rent — лише один парк; без параметра — усі
 
     let dateStr = (req.query && req.query.date) ? String(req.query.date) : null;
     if (!dateStr) {
@@ -255,12 +245,21 @@ export default async function handler(req, res) {
     }
     const { from, to } = kyivDayRange(dateStr);   // з урахуванням переходу на зимовий/літній час
 
-    const token = await auth(id, secret);
-    const H = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/json' };
+    // Перевірка ключів: /api/uklon?fleets=1 -> які парки бачить кожен акаунт і якого вони типу
+    if (req.query && req.query.fleets) {
+      const out = {};
+      for (const p of uklonParks()) {
+        try { const o = await openPark(p); out[p.park] = { ok: true, using: o.fleetId, fleets: await accountFleets(o.H) }; }
+        catch (e) { out[p.park] = { ok: false, error: e.message }; }
+      }
+      res.status(200).send(JSON.stringify({ ok: true, rent_keys: !!out.rent, accounts: out }, null, 2));
+      return;
+    }
 
     // Діагностика: /api/uklon?date=YYYY-MM-DD&debug=1 -> повертає ЛИШЕ сире перше замовлення
     // (без сотень поїздок), щоб знайти точну назву поля з методом («Швидкий пошук», «Ланцюжок»…).
     if (req.query && (req.query.debug === '1' || req.query.debug === 'true')) {
+      const { H, fleetId } = await openPark(uklonParks(only)[0]);
       const ordItemsD = await fetchAllOrders(fleetId, from, to, H);
       const sample = ordItemsD.find(o => (o.status || '').toLowerCase() === 'completed') || ordItemsD[0] || null;
       res.status(200).send(JSON.stringify({
@@ -285,19 +284,23 @@ export default async function handler(req, res) {
       return;
     }
 
-    const aggItems = await fetchAllReport(fleetId, from, to, H);
-
-    const ordItems = await fetchAllOrders(fleetId, from, to, H);
-
-    const trips = ordersToTrips(ordItems);
+    const { parks, data } = await eachPark(only, async ({ H, fleetId }, park) => {
+      const a = await fetchAllReport(fleetId, from, to, H), o = await fetchAllOrders(fleetId, from, to, H);
+      const tag = r => park === 'rent' ? Object.assign({ 'Парк': 'rent' }, r) : r;
+      return { agg: reportToAgg(a).map(tag), trips: ordersToTrips(o).map(tag) };
+    });
+    const both = k => ['trad', 'rent'].reduce((x, p) => x.concat(data[p] ? data[p][k] : []), []);
+    const agg = both('agg'), trips = both('trips');
+    Object.keys(data).forEach(p => { parks[p].drivers = data[p].agg.length; parks[p].orders = data[p].trips.length; });
     const methodFound = trips.filter(t => t['Метод']).length;
 
     const out = {
       ok: true, date: dateStr,
       _v: 'uklon-method-4', _method_found: methodFound + '/' + trips.length,
-      uklon_agg: reportToAgg(aggItems),
+      parks,
+      uklon_agg: agg,
       uklon_trips: trips,
-      count_drivers: aggItems.length, count_orders: ordItems.length,
+      count_drivers: agg.length, count_orders: trips.length,
     };
 
     res.status(200).send(JSON.stringify(out));

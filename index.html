@@ -2667,14 +2667,14 @@ function parkParts(P,mode){
   var isR=function(r){return r['Парк']==='rent';},want=function(r){return mode==='rent'?isR(r):!isR(r);};
   var hist=P.bolt_hist||[],rent={},trad={};
   hist.forEach(function(r){var pl=NPL(r['Номерний знак']);if(!pl)return;if(isR(r)){(rent[pl]=rent[pl]||{})[r['Водій']||'']=1;}else trad[pl]=1;});
-  var ukl=P.uklon_agg||[];
-  (P.uklon_trips||[]).forEach(function(r){var pl=NPL(r['Держ номер авто']);if(pl)trad[pl]=1;});
+  var ukl=(P.uklon_agg||[]).filter(function(r){return !isR(r);});
+  (P.uklon_trips||[]).forEach(function(r){var pl=NPL(r['Держ номер авто']);if(!pl)return;if(isR(r)){(rent[pl]=rent[pl]||{})[r['Водій']||'']=1;}else trad[pl]=1;});
   Object.keys(rent).forEach(function(pl){if(trad[pl])return;
     var ds=Object.keys(rent[pl]).map(function(n){return rpt_toks(n);});
     if(ukl.some(function(r){if(!(parseFloat(String(r['Кількість замовлень']||'0'))>0))return false;var t=rpt_toks(r['Водій']||'');return ds.some(function(x){return x.filter(function(w){return t.indexOf(w)>=0;}).length>=2;});}))trad[pl]=1;});
   var gps=function(row){var m=NPL(plateFromGroup(row['Групування'])||'');return mode==='rent'?!!rent[m]:!(rent[m]&&!trad[m]);};
   return {bolt_income:(P.bolt_income||[]).filter(want),bolt_hist:hist.filter(want),
-    uklon_agg:mode==='rent'?[]:ukl,uklon_trips:mode==='rent'?[]:(P.uklon_trips||[]),
+    uklon_agg:(P.uklon_agg||[]).filter(want),uklon_trips:(P.uklon_trips||[]).filter(want),
     wialon_trips_rows:(P.wialon_trips_rows||[]).filter(gps),wialon_stops_rows:(P.wialon_stops_rows||[]).filter(gps)};
 }
 function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?dayCut:300;
@@ -2689,8 +2689,11 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
     const _an=String(r['Водій']||'').trim();
     if(!_an)return;                 /* рядок без імені — не водій */
     const d=rec(_an);d.plats.add('Uklon');
-    d.u_online=HRS(r['Час онлайн, год']);d.u_work=HRS(r['Тривалість замовлень, год']);
-    d.u_orders=Math.round(F(r['Кількість замовлень']));d.u_gross=F(r['Вартість (Вся), грн']);d.u_net=F(r['Разом, грн']);d.u_tips=F(r['Чайові, грн']);d.u_cash=F(r['Вартість готівкою, грн']||0);d.u_km=F(r['Пробіг (під замовленням), км']||0);});
+    /* як і в Bolt: у межах парку рядок один, між парками — сума */
+    const _pk=r['Парк']==='rent'?'rent':'trad';d._up=d._up||{};
+    d._up[_pk]={on:HRS(r['Час онлайн, год']),w:HRS(r['Тривалість замовлень, год']),o:Math.round(F(r['Кількість замовлень'])),g:F(r['Вартість (Вся), грн']),n:F(r['Разом, грн']),t:F(r['Чайові, грн']),c:F(r['Вартість готівкою, грн']||0),km:F(r['Пробіг (під замовленням), км']||0)};
+    const _s=q=>{const a=d._up.trad,b=d._up.rent;return a&&b?((a[q]==null&&b[q]==null)?null:Math.round(((a[q]||0)+(b[q]||0))*100)/100):(a||b)[q];};
+    d.u_online=_s('on');d.u_work=_s('w');d.u_orders=_s('o');d.u_gross=_s('g');d.u_net=_s('n');d.u_tips=_s('t');d.u_cash=_s('c');d.u_km=_s('km');});
   (parts.bolt_income||[]).forEach(r=>{const d=rec(r['Водій']);d.plats.add('Bolt');
     const k=Object.keys(r);const gk=k.find(x=>x.indexOf('Валовий дохід (всього)')===0),nk=k.find(x=>x.indexOf('Чистий дохід')===0&&x.indexOf('година')<0&&x.indexOf('год')<0),
       rk=k.find(x=>x.indexOf('Валовий дохід за годину')===0),tk=k.find(x=>x.indexOf('Чайові від пасажирів')===0);
@@ -2712,7 +2715,7 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
       if(am!=null&&mn!=null){let dm=am-mn;if(dm<0)dm+=1440;if(dm>=0&&dm<=30){d.dmSum+=dm;d.dmN++;}}
       const pw=F(r['Тривалість посадки (мінімум)']);if(pw>0&&pw<60){d.pwSum+=pw;d.pwN++;}
       const dk=F(r['Відстань|км']);if(mn!=null&&dk>0){const h=Math.floor(mn/60);priceFare[h]+=F(r[fk]);priceKm[h]+=dk;}
-      d.trips.push({t:t||'',plat:'Bolt',km:dk,fare:F(r[fk]),st:'ok',pay:payClass(r['Спосіб оплати']),tier:ti,cat:(r['Категорія']||'').trim()});}
+      d.trips.push({rent:r['Парк']==='rent'?1:undefined,t:t||'',plat:'Bolt',km:dk,fare:F(r[fk]),st:'ok',pay:payClass(r['Спосіб оплати']),tier:ti,cat:(r['Категорія']||'').trim()});}
     else if(s==='Водій відмінив'){d.b_cancel++;if(t)d.trips.push({t,plat:'Bolt',km:0,fare:0,st:'cancel',cat:(r['Категорія']||'').trim()});}
     else if(s==='Водій не відповів'){d.b_noans++;}});
   /* Uklon перестав віддавати імʼя водія в поїздках (поле «Водій» порожнє).
@@ -2735,7 +2738,8 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
     if(done&&mn!=null)d.hourly[Math.floor(mn/60)]++;
     const uti=tier(r['Тип продукту']);if(done)d.tier[uti]++;var _un=(r['Тип продукту']||'—').trim()||'—';if(done)d.cats[_un]=(d.cats[_un]||0)+1;var me=r['Метод'];if(me==null){for(var _mk in r){var _ml=_mk.toLowerCase();if(_ml.indexOf('оплат')<0&&(_ml.indexOf('метод')>=0||_ml.indexOf('джерел')>=0||_ml.indexOf('канал')>=0||(_ml.indexOf('спос')>=0&&_ml.indexOf('отрим')>=0))){me=r[_mk];break;}}}me=(me||'').toString().trim();if(done&&me)d.meth[me]=(d.meth[me]||0)+1;var _dh=parseFloat(r['Доїзд хв']);if(done&&!isNaN(_dh)&&_dh>=0&&_dh<=60){d.dmSum+=_dh;d.dmN++;}
     const ukm=F(r['Відст. за маршрутом, км']);if(done&&mn!=null&&ukm>0){const h=Math.floor(mn/60);priceFare[h]+=F(r['Вартість замовлення, грн']);priceKm[h]+=ukm;}
-    if(done){d._u_km_t=(d._u_km_t||0)+ukm;if(payClass(r['Тип оплати'])==='cash')d._u_cash_t=(d._u_cash_t||0)+F(r['Вартість замовлення, грн']);}d.trips.push({t:t||'',plat:'Uklon',km:ukm,fare:F(r['Вартість замовлення, грн']),st:done?'ok':'cancel',pay:payClass(r['Тип оплати']),tier:uti,cat:(r['Тип продукту']||'').trim()});});
+    const _ur=r['Парк']==='rent';if(_ur){d._ruSeen=1;if(done){d._ruKm=(d._ruKm||0)+ukm;if(payClass(r['Тип оплати'])==='cash')d._ruCash=(d._ruCash||0)+F(r['Вартість замовлення, грн']);}}else d._tSeen=1;
+    if(done){d._u_km_t=(d._u_km_t||0)+ukm;if(payClass(r['Тип оплати'])==='cash')d._u_cash_t=(d._u_cash_t||0)+F(r['Вартість замовлення, грн']);}d.trips.push({rent:_ur?1:undefined,t:t||'',plat:'Uklon',km:ukm,fare:F(r['Вартість замовлення, грн']),st:done?'ok':'cancel',pay:payClass(r['Тип оплати']),tier:uti,cat:(r['Тип продукту']||'').trim()});});
 
   // GPS
   const vT={},vS={},vMODEL={};
@@ -2827,11 +2831,15 @@ function buildData(parts,dayCut){dayCut=(typeof dayCut==='number'&&dayCut>=0)?da
       t_econ:d.tier.econ,t_std:d.tier.std,t_prem:d.tier.premium,t_deliv:d.tier.deliv,cats:d.cats,
       prem_share:((d.tier.econ+d.tier.std+d.tier.premium+d.tier.deliv)>0?Math.round(d.tier.premium/(d.tier.econ+d.tier.std+d.tier.premium+d.tier.deliv)*100):null),
       pickup_wait:(d.pwN?Math.round(d.pwSum/d.pwN*10)/10:null),deadhead_min:(d.dmN?Math.round(d.dmSum/d.dmN*10)/10:null),methods:d.meth};
-    /* Орендна частина Bolt (гроші йдуть напряму водію). Немає поля rp — водій лише традиційного парку. */
-    const _rb=(d._bp&&d._bp.rent)||null;
-    if(_rb||d._rSeen){const _z=_rb||{g:0,gf:0,n:0,t:0,c:0};
-      o.rp={gross:_z.g,gross_fin:_z.gf,net:_z.n,tips:_z.t,cash:_z.c,comp:d._rComp||0,km:Math.round((d._rKm||0)*100)/100};
-      o.park=(d._tSeen||(d._bp&&d._bp.trad)||(d.u_orders||0)>0||(d.u_net||0)>0)?'both':'rent';}
+    /* Орендна частина (гроші йдуть напряму водію). Немає поля rp — водій лише традиційного парку.
+       net/cash/tips — разом Bolt+Uklon; gross/comp/km — лише Bolt; b_* і u_* — по платформах. */
+    const _rb=(d._bp&&d._bp.rent)||null,_ru=(d._up&&d._up.rent)||null;
+    if(_rb||d._rSeen||d._ruSeen||(_ru&&(_ru.o>0||_ru.n>0))){const _z=_rb||{g:0,gf:0,n:0,t:0,c:0},_y=_ru||{o:0,g:0,n:0,t:0,c:0,km:0},_r2=v=>Math.round(v*100)/100;
+      const _uc=d.u_cash?_y.c:(d._ruCash||0),_uk=d.u_km?_y.km:_r2(d._ruKm||0);
+      o.rp={gross:_z.g,gross_fin:_z.gf,comp:d._rComp||0,km:_r2(d._rKm||0),net:_r2(_z.n+_y.n),tips:_r2(_z.t+_y.t),cash:_r2(_z.c+_uc),
+        b_net:_z.n,b_cash:_z.c,u_gross:_y.g,u_net:_y.n,u_cash:_uc,u_orders:_y.o,u_km:_uk};
+      const _ut=d._up&&d._up.trad;
+      o.park=(d._tSeen||(d._bp&&d._bp.trad)||(_ut&&(_ut.o>0||_ut.n>0)))?'both':'rent';}
     drivers.push(o);
   }
   // medians
@@ -3249,11 +3257,11 @@ function reportRangeRender(out){
   var _ptok=sels.map(function(s){return rpt_toks(s.name).join('|');}).sort().join('+');
   var _pst=pctSettings()[_ptok]||{pct:'',base:'card'};
   /* Орендні гроші водій уже отримав від Bolt напряму — у розрахунок виплати від парку вони не йдуть */
-  var _rn={net:0,cash:0,gross:0,comp:0};
-  sels.forEach(function(s){rptDates().forEach(function(k){if((rptFrom&&k<rptFrom)||(rptTo&&k>rptTo))return;var Hk=rptHy(k);((Hk&&Hk.drivers)||[]).forEach(function(o){if(o.rp&&rpt_toks(o.name).join('|')===s.key){_rn.net+=o.rp.net;_rn.cash+=o.rp.cash;_rn.gross+=o.rp.gross;_rn.comp+=o.rp.comp;}});});});
+  var _rn={net:0,cash:0,gross:0,comp:0,uOrd:0};
+  sels.forEach(function(s){rptDates().forEach(function(k){if((rptFrom&&k<rptFrom)||(rptTo&&k>rptTo))return;var Hk=rptHy(k);((Hk&&Hk.drivers)||[]).forEach(function(o){if(o.rp&&rpt_toks(o.name).join('|')===s.key){_rn.net+=o.rp.net;_rn.cash+=o.rp.cash;_rn.gross+=o.rp.gross;_rn.comp+=o.rp.comp;_rn.uOrd+=o.rp.u_orders||0;}});});});
   var _payNet=sumNet-_rn.net,_payCash=sumCash-_rn.cash;
-  var _rnNote=(_rn.net>0||_rn.comp>0)?'<div class="park-note">З орендного парку: <b>'+rpt_C(_rn.net)+' \u20b4</b>. Водій отримав їх від Bolt напряму, тому в розрахунок виплати нижче вони не входять.</div>':'';
-  window._pctData={net:_payNet+sumPromo,cash:_payCash,token:_ptok,name:combName,bGross:((combT.bGrossFin!=null?combT.bGrossFin:combT.bGross)||0)-_rn.gross,bComp:(combT.bComp||0)-_rn.comp,uOrd:combT.uOrd||0};
+  var _rnNote=(_rn.net>0||_rn.comp>0||_rn.uOrd>0)?'<div class="park-note">З орендного парку: <b>'+rpt_C(_rn.net)+' \u20b4</b>. Водій отримав їх від платформи напряму, тому в розрахунок виплати нижче вони не входять.</div>':'';
+  window._pctData={net:_payNet+sumPromo,cash:_payCash,token:_ptok,name:combName,bGross:((combT.bGrossFin!=null?combT.bGrossFin:combT.bGross)||0)-_rn.gross,bComp:(combT.bComp||0)-_rn.comp,uOrd:(combT.uOrd||0)-_rn.uOrd};
   window._pctBase=_pst.base||'card';
   var H=['Дата','Bolt поїздки','Bolt чистий|\u20b4','Bolt готівка|\u20b4','Bolt км','Uklon замов.','Uklon разом|\u20b4','Uklon готівка|\u20b4','Uklon км'];
   var html=checks+head+_rnNote+pctPanelHtml(_payNet+sumPromo,_payCash,_pst);
@@ -3511,7 +3519,7 @@ function weekAgg(mon,all){var keys=weekKeys(mon);var present=keys.filter(functio
  keys.forEach(function(k){if(!(DAYS&&DAYS[k]))return;var H=(typeof rptHy==='function')?rptHy(k):DAYS[k];var drv=(H&&H.drivers)||[];var dayAgg={};
   drv.forEach(function(o){if(!(((all)||isTaxi(o))&&!isHiddenOn(o.name,k)))return;if(!all)o=taxiPart(o);if(!((o.net||0)>0||(o.orders||0)>0||(o.online||0)>0))return;
    var nk=rpt_toks(o.name).join('|');var d=dayAgg[nk]||(dayAgg[nk]={name:o.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,plan:0,bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
-   d.net+=o.net||0;d.gross+=o.gross||0;d.orders+=o.orders||0;d.online+=o.online||0;d.idle+=o.idle||0;d.cash+=(o.b_cash||0)+(o.u_cash||0);d.km+=(o.b_km||0)+(o.u_km||0);var _rp=o.rp||null;if(_rp){d.rNet=(d.rNet||0)+_rp.net;d.rCash=(d.rCash||0)+_rp.cash;}d.bGross+=(o.b_gross||0)-(_rp?_rp.gross:0);d.bGrossFin+=(o.b_gross_fin!=null?o.b_gross_fin:(o.b_gross||0))-(_rp?_rp.gross:0);d.bComp+=(o.b_comp||0)-(_rp?_rp.comp:0);if(!_rp||o.park==='both')d.trad=1;d.uOrd+=o.u_orders||0;d.plan+=planOf(o);d.kmTotal+=o.km_total||0;d.gpsKm+=o.gps_km||0;if(o.plate_norm)d.plate_norm=o.plate_norm;});
+   d.net+=o.net||0;d.gross+=o.gross||0;d.orders+=o.orders||0;d.online+=o.online||0;d.idle+=o.idle||0;d.cash+=(o.b_cash||0)+(o.u_cash||0);d.km+=(o.b_km||0)+(o.u_km||0);var _rp=o.rp||null;if(_rp){d.rNet=(d.rNet||0)+_rp.net;d.rCash=(d.rCash||0)+_rp.cash;}d.bGross+=(o.b_gross||0)-(_rp?_rp.gross:0);d.bGrossFin+=(o.b_gross_fin!=null?o.b_gross_fin:(o.b_gross||0))-(_rp?_rp.gross:0);d.bComp+=(o.b_comp||0)-(_rp?_rp.comp:0);if(!_rp||o.park==='both')d.trad=1;d.uOrd+=(o.u_orders||0)-((_rp&&_rp.u_orders)||0);d.plan+=planOf(o);d.kmTotal+=o.km_total||0;d.gpsKm+=o.gps_km||0;if(o.plate_norm)d.plate_norm=o.plate_norm;});
   Object.keys(dayAgg).forEach(function(nk){var d=dayAgg[nk];var m=map[nk]||(map[nk]={name:d.name,net:0,gross:0,orders:0,online:0,idle:0,cash:0,km:0,days:0,done:0,planSum:0,perDay:{},bGross:0,bGrossFin:0,bComp:0,uOrd:0,plate_norm:'',kmTotal:0,gpsKm:0});
    m.net+=d.net;m.gross+=d.gross;m.orders+=d.orders;m.online+=d.online;m.idle+=d.idle;m.cash+=d.cash;m.km+=d.km;m.bGross+=d.bGross;m.bGrossFin+=d.bGrossFin;m.bComp+=d.bComp;m.uOrd+=d.uOrd;m.kmTotal+=d.kmTotal;m.gpsKm+=d.gpsKm;m.rNet=(m.rNet||0)+(d.rNet||0);m.rCash=(m.rCash||0)+(d.rCash||0);if(d.trad)m.trad=1;if(d.plate_norm)m.plate_norm=d.plate_norm;
    m.days++;m.planSum+=d.plan;var dn=d.plan>0?(d.net>=d.plan):false;if(dn)m.done++;m.perDay[k]={net:d.net,done:dn};});});
@@ -3675,7 +3683,7 @@ async function publishWeekCore(mon){
         var bacc={};var seenP={};
         _bb.concat(_ub).forEach(function(pn){
           if(seenP[pn])return;seenP[pn]=1;
-          var bolt=boltBrandReal(mon,pn,'trad')||0,ukl=uklonBrandReal(mon,pn)||0;
+          var bolt=boltBrandReal(mon,pn,'trad')||0,ukl=uklonBrandReal(mon,pn,'trad')||0;
           if(!(bolt>0||ukl>0))return;
           var ld=lastOn[pn];
           var did2=ld?(byName[rpt_toks(ld.name).join('|')]||byPlate[NPL2(pn)]):byPlate[NPL2(pn)];
@@ -4165,7 +4173,7 @@ function dayCutMin(){return Math.round((typeof DAYSTART!=='undefined'&&DAYSTART!
 /* ===== ДВА ПАРКИ BOLT =====
    trad — традиційний: гроші йдуть парку. rent — орендний: гроші йдуть напряму водіям.
    У сирих рядках Bolt орендний парк позначено полем «Парк»='rent'; рядки без позначки — традиційний.
-   Uklon поки весь у традиційному. DAYS завжди містить ПОВНИЙ день; фільтр — лише вигляд і ніколи не зберігається.
+   Рядки Uklon орендного акаунта мають таку саму позначку. DAYS завжди містить ПОВНИЙ день; фільтр — лише вигляд і ніколи не зберігається.
    Після перезавантаження сторінки завжди «Усі», щоб випадково не скопіювати в таблицю частину даних. */
 var PARK_NAMES={all:'Усі',trad:'Традиційний',rent:'Орендний'};
 function parkMode(){return window._park||'all';}
@@ -4176,8 +4184,9 @@ function parkLight(d,mode){
     var rp=o.rp;if(mode==='trad'&&!rp){out.push(o);return;}
     if(mode==='rent'?!rp:o.park==='rent')return;
     var x=Object.assign({},o),R=mode==='rent',f=function(all,part){var v=R?(part||0):Math.round(((all||0)-(part||0))*100)/100;return v||null;};
-    x.b_gross=f(o.b_gross,rp.gross);x.b_net=f(o.b_net,rp.net);x.b_cash=f(o.b_cash,rp.cash);x.b_km=f(o.b_km,rp.km);x.b_comp=R?rp.comp:(o.b_comp||0)-rp.comp;x.tips=f(o.tips,rp.tips);
-    if(R){x.u_gross=x.u_net=x.u_orders=x.u_cash=x.u_km=null;x.trips=(o.trips||[]).filter(function(t){return t.plat==='Bolt';});}
+    x.b_gross=f(o.b_gross,rp.gross);x.b_net=f(o.b_net,rp.b_net!=null?rp.b_net:rp.net);x.b_cash=f(o.b_cash,rp.b_cash!=null?rp.b_cash:rp.cash);x.b_km=f(o.b_km,rp.km);x.b_comp=R?rp.comp:(o.b_comp||0)-rp.comp;x.tips=f(o.tips,rp.tips);
+    ['u_gross','u_net','u_orders','u_cash','u_km'].forEach(function(q){x[q]=f(o[q],rp[q]);});
+    var tg=(o.trips||[]).some(function(t){return t.rent;});x.trips=(o.trips||[]).filter(function(t){return tg?(R?!!t.rent:!t.rent):(R?t.plat==='Bolt':true);});
     x.gross=((x.b_gross||0)+(x.u_gross||0))||null;x.net=((x.b_net||0)+(x.u_net||0))||null;x.orders=((x.b_comp||0)+(x.u_orders||0))||null;x.km_total=((x.b_km||0)+(x.u_km||0))||null;
     x.pace_net=(x.net&&x.online)?Math.round(x.net/x.online*10)/10:null;x.revph=(x.gross&&x.online)?x.gross/x.online:null;
     if(R)x.park='rent';else{delete x.park;delete x.rp;}
@@ -4221,7 +4230,7 @@ function renderParkBar(){
   var sum={all:all,trad:all-rent,rent:rent};
   el.innerHTML='<div class="pb-seg" role="group" aria-label="Парк">'+['all','trad','rent'].map(function(k){return '<button type="button" data-p="'+k+'" aria-pressed="'+(k===m)+'" onclick="setPark(this.dataset.p)"><span>'+PARK_NAMES[k]+'</span>'+(ok?'<b>'+Math.round(sum[k]).toLocaleString('uk-UA')+' \u20b4</b>':'')+'</button>';}).join('')+'</div>'
     +'<div class="pb-note">'+(m==='all'?(ok?'Чистими, '+lab+'. Гроші орендного парку отримують водії, а не каса парку.':'Дані обох парків разом.')
-      :(m==='rent'?'Показано лише орендний парк (Bolt). Ці гроші отримують водії.':'Показано лише традиційний парк: Bolt і весь Uklon.')+' <button type="button" onclick="setPark(&quot;all&quot;)">Показати все</button>')+'</div>';
+      :(m==='rent'?'Показано лише орендний парк (Bolt і Uklon). Ці гроші отримують водії.':'Показано лише традиційний парк (Bolt і Uklon).')+' <button type="button" onclick="setPark(&quot;all&quot;)">Показати все</button>')+'</div>';
   el.classList.toggle('on',m!=='all');el.classList.remove('hide');
 }
 function hydrate(day){if(!day||!day._parts||typeof PROC==='undefined'||!PROC.buildData)return day;try{var D=PROC.buildData(day._parts,dayCutMin());D._parts=day._parts;D.date=day.date||D.date;D.date_label=day.date_label||D.date_label;D.window=buildWin(D.date,D.now_min);if(D.demand===undefined&&day.demand!==undefined)D.demand=day.demand;return D;}catch(e){console.error('hydrate',e);return day;}}
@@ -4527,7 +4536,7 @@ function uklonBrandBuildIndex(raw){var idx={};if(!raw||typeof raw!=='object')ret
 async function uklonBrandCloudLoad(){if(typeof supa==='undefined'||!supa)return null;try{var r=await supa.from('app_data').select('value').eq('key','uklonbrand:all').maybeSingle();if(r&&r.data&&r.data.value)return (typeof r.data.value==='string')?JSON.parse(r.data.value):r.data.value;}catch(e){console.error('uklonbrand load',e);}return null;}
 async function uklonBrandInit(){var c=await uklonBrandCloudLoad();if(!c)c=uklonBrandLocal();if(c&&typeof c==='object'){uklonBrandSaveLocal(c);window._uklonBrand=uklonBrandBuildIndex(c);window._uklonBrandMeta=(c&&c._meta)||{};if(typeof view!=='undefined'){if(view==='branding'&&typeof renderBranding==='function')renderBranding();else if(view==='coverage'&&typeof renderCoverage==='function')renderCoverage();}}}
 function uklonBrandObj(wk,pn){try{var w=(window._uklonBrand||{})[wk];if(!w)return null;var v=w[pn];return (v==null)?null:v;}catch(e){return null;}}
-function uklonBrandReal(wk,pn){var o=uklonBrandObj(wk,pn);return (o&&o.income!=null)?o.income:null;}
+function uklonBrandReal(wk,pn,mode){var o=uklonBrandObj(wk,pn);if(!o||o.income==null)return null;mode=mode||(view==='branding'?'all':parkMode());return mode==='all'?o.income:brandPart(o,mode);}
 function uklonWeekBlock(weekMon){
   var idx=(window._uklonBrand||{})[weekMon];
   function money(n){return (Math.round(n||0)).toLocaleString('uk-UA');}
@@ -4557,14 +4566,17 @@ async function uklonRefresh(btn){
     if(!raw||typeof raw!=='object')raw=uklonBrandLocal()||{};
     if(!raw._meta||typeof raw._meta!=='object')raw._meta={};
     var now=new Date().toISOString(),wkList=Object.keys(wks).sort(),grand=0;
-    wkList.forEach(function(wk){var w=wks[wk]||{};raw[wk]=w.cars||{};var cnt=0;Object.keys(raw[wk]).forEach(function(p){if(raw[wk][p]&&raw[wk][p].income>0)cnt++;});raw._meta[wk]={total:w.total||0,plates:cnt,from:w.from||wk,to:w.to||'',uploadedAt:now,src:'uklon-api'};grand+=(w.total||0);});
+    wkList.forEach(function(wk){var w=wks[wk]||{},cs=w.cars||{},old=raw[wk]||{};
+      /* парк не відповів — його попередня частина лишається */
+      ['trad','rent'].forEach(function(k){if(!j.parks||!j.parks[k]||j.parks[k].ok)return;Object.keys(old).forEach(function(p){var v=brandPart(old[p],k);if(!(v>0))return;var o=cs[p]||(cs[p]={income:0,orders:0,driver:old[p].driver||'',src:'uklon',trad:0,rent:0});o[k]=v;o.income=(o.trad||0)+(o.rent||0);w.total=(w.total||0)+v;});});
+      raw[wk]=cs;var cnt=0;Object.keys(raw[wk]).forEach(function(p){if(raw[wk][p]&&raw[wk][p].income>0)cnt++;});raw._meta[wk]={total:w.total||0,plates:cnt,from:w.from||wk,to:w.to||'',uploadedAt:now,src:'uklon-api'};grand+=(w.total||0);});
     raw._updatedAt=now;
     uklonBrandSaveLocal(raw);
     window._uklonBrand=uklonBrandBuildIndex(raw);
     window._uklonBrandMeta=raw._meta;
     try{wkList.forEach(function(wk){if(typeof autoPublish==='function')autoPublish(wk);});}catch(e){}
     var saved=false;try{if(typeof supa!=='undefined'&&supa){await supa.from('app_data').upsert({key:'uklonbrand:all',value:JSON.stringify(raw)});saved=true;}}catch(e){console.error('uklonbrand save',e);}
-    show('<span style="color:#0a7d33;font-weight:700">✓ Uklon: '+wkList.length+' тижнів · '+Math.round(grand).toLocaleString('uk-UA')+' ₴'+(saved?' — збережено в памʼять':' — лише локально')+'</span>');
+    show('<span style="color:#0a7d33;font-weight:700">✓ Uklon: '+wkList.length+' тижнів · '+Math.round(grand).toLocaleString('uk-UA')+' ₴'+(saved?' — збережено в памʼять':' — лише локально')+(j.parks?['trad','rent'].map(function(k){return j.parks[k]&&!j.parks[k].ok?'<br><span style="color:#c0392b">⚠ '+PARK_NAMES[k]+' парк не відповів: '+rpt_esc(j.parks[k].error||'')+'</span>':'';}).join(''):'')+'</span>');
     if(typeof view!=='undefined'){if(view==='branding'&&typeof renderBranding==='function')renderBranding();else if(view==='coverage'&&typeof renderCoverage==='function')renderCoverage();}
   }catch(e){show('<span style="color:#c0392b">✕ '+(e&&e.message||e)+'</span>');}
   finally{if(btn){btn.disabled=false;btn.style.opacity='';}}
@@ -4685,7 +4697,7 @@ function brandSetOv(token,plat,val){var all=brandFixLocal();var k=brandFixKey(we
 function brandTogglePaid(token,plat){var f=brandFixGet(weekMon,token);var key=plat==='bolt'?'boltPaid':'uklonPaid';var cur=(f[key]===undefined)?true:f[key];brandFixSet(weekMon,token,defObj(key,!cur));renderBranding();}
 function brandSetNote(token,val){brandFixSet(weekMon,token,{note:val});}
 function brandToggleExclude(token){var f=brandFixGet(weekMon,token);brandFixSet(weekMon,token,{excluded:!f.excluded});renderBranding();}
-function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var bolt=_brandEff(tok,m).total;var uklon=(parkMode()!=='rent'&&typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
+function weekBrandVal(m){var tok=rpt_toks(m.name).join('|');var f=(typeof brandFixGet==='function')?brandFixGet(weekMon,tok):{};if(f&&f.excluded)return -1;var pct=(typeof brandSplitPct==='function')?brandSplitPct():100;var bolt=_brandEff(tok,m).total;var uklon=(typeof uklonBrandReal==='function'&&m.plate_norm)?(uklonBrandReal(weekMon,m.plate_norm)||0):0;return (bolt+uklon)*pct/100;}
 function isLeasingDrv(token){try{var st=pctSettings()[token];if(!st)return false;var lz=parseFloat(st.lease);return !isNaN(lz)&&lz>0;}catch(e){return false;}}
 function defObj(k,v){var o={};o[k]=v;return o;}
 // ===== ТИП ВОДІЯ (авто/таксі/оренда/лізинг) — спільне, key=drvcat:all =====
@@ -4905,12 +4917,13 @@ async function renderStatus(silent){
   var nameMap=(typeof lastDriverByPlate==='function')?lastDriverByPlate():{};
   function nrm(p){return (typeof NPL==='function')?NPL(p):String(p||'').toUpperCase();}
   var cars={};
-  function add(list,src){(list||[]).forEach(function(d){var pn=nrm(d.car);if(!pn||pn==='—')return;if(!cars[pn])cars[pn]={plate:pn,driver:'',bolt:null,uklon:null};cars[pn][src]={label:d.label,dot:d.dot,group:d.group,order:d.order,park:d.park};if(d.driver&&!cars[pn].driver)cars[pn].driver=d.driver;});}
+  function add(list,src){(list||[]).forEach(function(d){var pn=nrm(d.car);if(!pn||pn==='—')return;if(!cars[pn])cars[pn]={plate:pn,driver:'',bolt:null,uklon:null};var _old=cars[pn][src];if(_old&&_old.park&&d.park&&_old.park!==d.park){/* авто є в обох парках: показуємо той, де водій на лінії */if(d.group==='offline'){if(_old.group==='offline')_old.park='both';return;}if(d.driver)cars[pn].driver=d.driver;}cars[pn][src]={label:d.label,dot:d.dot,group:d.group,order:d.order,park:d.park};if(d.driver&&!cars[pn].driver)cars[pn].driver=d.driver;});}
   add(bolt&&bolt.drivers,'bolt');
   add(ukl&&ukl.drivers,'uklon');
   if(bolt&&bolt.parks)['trad','rent'].forEach(function(k){if(bolt.parks[k]&&!bolt.parks[k].ok)errB+=(errB?'; ':'')+PARK_NAMES[k].toLowerCase()+' парк не відповів ('+(bolt.parks[k].error||'')+')';});
-  if(parkMode()!=='all')Object.keys(cars).forEach(function(pn){var bp=cars[pn].bolt&&cars[pn].bolt.park;
-    var inRent=bp==='rent'||bp==='both',inTrad=bp==='trad'||bp==='both'||!!cars[pn].uklon;
+  if(ukl&&ukl.parks)['trad','rent'].forEach(function(k){if(ukl.parks[k]&&!ukl.parks[k].ok)errU+=(errU?'; ':'')+PARK_NAMES[k].toLowerCase()+' парк не відповів ('+(ukl.parks[k].error||'')+')';});
+  if(parkMode()!=='all')Object.keys(cars).forEach(function(pn){var bp=cars[pn].bolt&&cars[pn].bolt.park,up=cars[pn].uklon?(cars[pn].uklon.park||'trad'):null;
+    var inRent=[bp,up].some(function(x){return x==='rent'||x==='both';}),inTrad=[bp,up].some(function(x){return x==='trad'||x==='both';});
     if(parkMode()==='rent'?!inRent:!inTrad)delete cars[pn];});
   Object.keys(cars).forEach(function(pn){if(!cars[pn].driver)cars[pn].driver=nameMap[pn]||'';});
   var _notes=(typeof carNotes==='function')?carNotes():{};
@@ -4966,7 +4979,7 @@ async function renderStatus(silent){
   }
   var rows=list.map(function(c){var dim=(c.overall==='offline'&&c.alert!=='red'&&c.alert!=='yellow')?' style="opacity:.55"':'';
     var hideBtn='<button title="Прибрати зі списку" onclick="statusHide(&quot;'+c.plate+'&quot;)" style="border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-size:11px;padding:2px 7px;border-radius:6px;margin-left:6px">✕</button>';
-    return '<tr'+dim+'><td style="font-weight:700;white-space:nowrap">'+c.plate+hideBtn+'</td><td>'+(c.driver||'—')+parkTag(c.bolt&&c.bolt.park==='rent'?'rent':'')+'<div>'+idleInfo(c)+'</div></td><td>'+cell(c.bolt)+'</td><td>'+cell(c.uklon)+'</td></tr>';}).join('');
+    return '<tr'+dim+'><td style="font-weight:700;white-space:nowrap">'+c.plate+hideBtn+'</td><td>'+(c.driver||'—')+parkTag((c.bolt&&c.bolt.park==='rent')||(c.uklon&&c.uklon.park==='rent')?'rent':'')+'<div>'+idleInfo(c)+'</div></td><td>'+cell(c.bolt)+'</td><td>'+cell(c.uklon)+'</td></tr>';}).join('');
   var warn='';
   if(errB)warn+='<div style="color:#b7791f;font-size:12.5px">⚠ Bolt: '+errB+'</div>';
   if(errU)warn+='<div style="color:#b7791f;font-size:12.5px">⚠ Uklon: '+errU+'</div>';
@@ -5084,8 +5097,8 @@ function renderCoverage(){var el=document.getElementById('coverage');if(!el)retu
   }).join('');
   el.innerHTML='<h1>📦 <span class="accent">Завантажено</span></h1><p class="sub">Що є в системі — по місяцях і тижнях (пн–нд). Зелені клітинки — дні зі щоденними даними; під ними — брендування за тиждень.</p>'+body;
 }
-var APP_BUILD_N=118;
-var APP_BUILD='збірка 28.12 · v'+APP_BUILD_N;
+var APP_BUILD_N=119;
+var APP_BUILD='збірка 29.12 · v'+APP_BUILD_N;
 async function versionCheck(){if(typeof supa==='undefined'||!supa)return;try{
   var r=await supa.from('app_data').select('value').eq('key','kv:appbuild').maybeSingle();
   var cv=(r&&r.data&&r.data.value!=null)?r.data.value:0;var cloudN=parseInt((typeof cv==='object'&&cv)?(cv.n||0):cv)||0;
@@ -5331,7 +5344,7 @@ function ownOf(o){const p=dP(o&&o.name);return p.type||'taxi';}
    Впливає ТІЛЬКИ на екран «Водії»: тиждень, звіт і розрахунки не змінюються. */
 function drvScope(){try{return localStorage.getItem('drv_scope')||'taxi';}catch(e){return 'taxi';}}
 function drvScopeSet(v){try{localStorage.setItem('drv_scope',v==='all'?'all':'taxi');}catch(e){}}
-/* o.rp — є поїздки в орендному парку Bolt: такого водія показуємо завжди, хоч би який тип стояв у базі */
+/* o.rp — є поїздки в орендному парку Bolt чи Uklon: такого водія показуємо завжди, хоч би який тип стояв у базі */
 function isTaxi(o){return !!(o&&o.rp)||ownOf(o)==='taxi';}
 /* Для екрана «Водії»: враховує вибраний режим. */
 function inScope(o){return drvScope()==='all'?true:isTaxi(o);}
@@ -6214,13 +6227,21 @@ async function updateUklon(){
     var j=await res.json();
     if(j&&j.ok===false)throw new Error(j.error||'функція повернула помилку');
     var agg=j.uklon_agg||[];
-    if(!agg.length){stat.textContent='За '+date+' даних Uklon не знайдено';stat.className='bb-stat bad';btn.textContent=old;btn.disabled=false;return;}
+    if(!agg.length&&!(j.parks&&Object.keys(j.parks).some(function(k){return !j.parks[k].ok;}))){stat.textContent='За '+date+' даних Uklon не знайдено';stat.className='bb-stat bad';btn.textContent=old;btn.disabled=false;return;}
     var base=Object.assign({},ex._parts);
-    base.uklon_agg=agg;base.uklon_trips=j.uklon_trips||[];
+    var utr=j.uklon_trips||[],_uk=j.parks||null,_ukept=[];
+    /* парк не відповів або раптом порожній — лишаємо його попередні рядки, а не затираємо */
+    ['trad','rent'].forEach(function(pk){var mine=function(r){return (r['Парк']==='rent'?'rent':'trad')===pk;};
+      if(agg.some(mine))return;var oa=(base.uklon_agg||[]).filter(mine),ot=(base.uklon_trips||[]).filter(mine);
+      if(oa.length||ot.length){agg=agg.concat(oa);utr=utr.concat(ot);_ukept.push(pk);}});
+    base.uklon_agg=agg;base.uklon_trips=utr;
     var D=PROC.buildData(base,dayCutMin());D._parts=base;
     D.date=date;D.date_label=isoDateLabel(date);D.window=buildWin(date,D.now_min);
     registerDay(D);DATA=parkView(D);if(!window._rptBatch)boot();
-    stat.textContent='✓ Uklon '+date+': '+agg.length+' водіїв · '+(j.count_orders||0)+' поїздок';stat.className='bb-stat ok';
+    var _um='✓ Uklon '+date+': '+agg.length+' водіїв · '+(j.count_orders||0)+' поїздок',_ub='';
+    if(_uk){if(_uk.rent&&_uk.rent.ok)_um+=' (з них оренда '+(_uk.rent.orders||0)+')';
+      ['trad','rent'].forEach(function(k){if(_uk[k]&&!_uk[k].ok)_ub+=' · ⚠ Помилка Uklon: '+PARK_NAMES[k].toLowerCase()+' парк не відповів ('+(_uk[k].error||'')+')'+(_ukept.indexOf(k)>=0?', лишив попередні цифри':'');});}
+    stat.textContent=_um+_ub;stat.className='bb-stat '+(_ub?'bad':'ok');
   }catch(err){stat.textContent='Помилка Uklon: '+err.message;stat.className='bb-stat bad';}
   btn.textContent=old;btn.disabled=false;
 }

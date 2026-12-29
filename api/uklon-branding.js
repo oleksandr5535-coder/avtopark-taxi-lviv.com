@@ -8,18 +8,7 @@
 //   ?weeks=0             -> вся історія (для першого повного завантаження)
 //   ?week=2026-06-29     -> лише конкретний тиждень (понеділок, Київ)
 
-const BASE = 'https://fleets-public-api.uklon.com.ua';
 
-async function auth(id, secret) {
-  const r = await fetch(BASE + '/api/auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString(),
-  });
-  const j = await r.json();
-  if (!j.access_token) throw new Error('Токен Uklon не отримано: ' + JSON.stringify(j).slice(0, 150));
-  return j.access_token;
-}
 
 // YYYY-MM-DD у часовому поясі Києва з unix-секунд
 function kyivYmd(unixSec) {
@@ -58,6 +47,7 @@ async function getCalculation(calcId, fleetId, programId, H) {
 }
 
 import { requireStaff } from './_auth.js';
+import { BASE, openPark, uklonParks, eachPark } from './_uklon.js';
 export default async function handler(req, res) {
   // перегляд у браузері: ?key=CRON_SECRET замість входу в дашборд
   const qk = req.query && req.query.key;
@@ -65,12 +55,6 @@ export default async function handler(req, res) {
   if (!byKey && !(await requireStaff(req, res))) return;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   try {
-    const id = process.env.UKLON_CLIENT_ID;
-    const secret = process.env.UKLON_CLIENT_SECRET;
-    const fleetId = process.env.UKLON_FLEET_ID;
-    if (!id || !secret) throw new Error('Немає UKLON_CLIENT_ID / UKLON_CLIENT_SECRET');
-    if (!fleetId) throw new Error('Немає UKLON_FLEET_ID');
-
     // параметри
     const q = req.query || {};
     const oneWeek = q.week ? String(q.week) : null;                 // конкретний тиждень
@@ -78,12 +62,10 @@ export default async function handler(req, res) {
     if (q.weeks !== undefined) weeksLimit = parseInt(String(q.weeks), 10);
     if (isNaN(weeksLimit)) weeksLimit = 8;
 
-    const token = await auth(id, secret);
-    const H = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/json' };
-
     // ?probe=1 — діагностика: що Uklon реально віддає по брендуванню авто
     // (сирі поля програм/періодів/нарахувань + кандидатні адреси зі статусами авто)
     if (q.probe) {
+      const { H, fleetId } = await openPark(uklonParks(q.park)[0]);
       const out = { ok: true, probe: true };
       try { out.programs_raw = await getJSON(BASE + '/api/bonuses/fleet-branding-bonus-programs/' + fleetId, H); }
       catch (e) { out.programs_err = String(e && e.message); }
@@ -123,11 +105,14 @@ export default async function handler(req, res) {
 
     // ?vehicles=1 — список авто парку з прапорцем брендування Uklon (hasBranding: так/ні)
     if (q.vehicles) {
-      const out = []; const limit = 50; let offset = 0;
+      const out = [];
+      const { parks } = await eachPark(q.park, async ({ H, fleetId }, park) => {
+      const limit = 50; let offset = 0;
       for (let guard = 0; guard < 10; guard++) {
         const j = await getJSON(BASE + '/api/fleets/' + fleetId + '/vehicles?limit=' + limit + '&offset=' + offset, H);
         const arr = (j && j.data) || [];
         for (const v of arr) out.push({
+          park,
           plate: v.licencePlate || '',
           driver: (v.driver && v.driver.fullName) || '',
           has_branding: !!(v.uklon && v.uklon.hasBranding),
@@ -136,21 +121,20 @@ export default async function handler(req, res) {
         if (arr.length < limit) break;
         offset += limit;
       }
+      });
       return res.status(200).send(JSON.stringify({
-        ok: true, count: out.length,
+        ok: true, parks, count: out.length,
         branded: out.filter(x => x.has_branding).length,
         vehicles: out,
       }));
     }
 
+    // weeks[weekMonday] = { from, to, total, cars: { PLATE: {income (разом), trad, rent, orders, driver, src} } }
+    const weeks = {}, names = [];
+    let failed = 0;
+    const { parks } = await eachPark(q.park, async ({ H, fleetId }, park) => {
     const programs = await getActivePrograms(fleetId, H);
-    if (!programs.length) {
-      res.status(200).send(JSON.stringify({ ok: true, weeks: {}, count_weeks: 0, programs: [], note: 'Нема активних програм брендування' }));
-      return;
-    }
-
-    // weeks[weekMonday] = { from, to, total, cars: { PLATE: {income, orders, driver, src} } }
-    const weeks = {};
+    programs.forEach(p => names.push(p.name));
 
     for (const prog of programs) {
       let periods = await getPeriods(fleetId, prog.id, H);
@@ -168,7 +152,7 @@ export default async function handler(req, res) {
         const to = kyivYmd(per.period.range[1]);
         let calc;
         try { calc = await getCalculation(per.calculation_id, fleetId, prog.id, H); }
-        catch (e) { continue; }
+        catch (e) { failed++; continue; }
         const items = (calc && calc.items) || [];
 
         if (!weeks[wk]) weeks[wk] = { from, to, total: 0, cars: {} };
@@ -181,12 +165,17 @@ export default async function handler(req, res) {
           const d = it.driver || {};
           const nm = [d.first_name, d.last_name].filter(Boolean).join(' ');
           const cars = weeks[wk].cars;
-          if (!cars[plate]) cars[plate] = { income: 0, orders: 0, driver: nm, src: 'uklon' };
-          cars[plate].income += val;         // сума по всіх активних програмах цього тижня
+          if (!cars[plate]) cars[plate] = { income: 0, orders: 0, driver: nm, src: 'uklon', trad: 0, rent: 0 };
+          cars[plate].income += val; cars[plate][park] += val;         // сума по всіх активних програмах цього тижня
           cars[plate].orders += ord;
           if (nm) cars[plate].driver = nm;
         }
       }
+    }
+    });
+    if (!names.length) {
+      res.status(200).send(JSON.stringify({ ok: true, parks, weeks: {}, count_weeks: 0, programs: [], note: 'Нема активних програм брендування' }));
+      return;
     }
 
     // порахувати total по тижню
@@ -199,11 +188,11 @@ export default async function handler(req, res) {
     });
 
     res.status(200).send(JSON.stringify({
-      ok: true,
+      ok: true, parks, failed_periods: failed,
       weeks,
       count_weeks: Object.keys(weeks).length,
       grand_total: grand,
-      programs: programs.map(p => p.name),
+      programs: names,
     }));
   } catch (err) {
     res.status(200).send(JSON.stringify({ ok: false, error: err.message }));
