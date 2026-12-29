@@ -49,7 +49,8 @@ export function boltByDriver(orders) {
     }
     if (o.order_status === 'finished') {
       a.comp++;
-      const km = o.ride_distance != null ? F((o.ride_distance / 1000).toFixed(2)) : 0;
+      let km = o.ride_distance != null ? F((o.ride_distance / 1000).toFixed(2)) : 0;
+      if (km > 200 && F((o.order_price || {}).ride_price) / km < 2) km = 0;   // збій GPS у Bolt: 11 000+ км за 200 ₴
       if (F(pr.ride_price != null ? String(pr.ride_price) : '')) a.km += km;
     }
   });
